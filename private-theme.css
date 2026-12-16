@@ -37,7 +37,7 @@ button, input, select { accent-color: var(--accent); }
 .brand-copy span { color: #d2cad9; font-size: 10px; letter-spacing: 0; text-transform: none; }
 .nav { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; width: 100%; min-width: 0; overflow: visible; }
 .nav-group-label { padding: 13px 14px 7px; color: #a9a1b9; font-size: 11px; letter-spacing: .08em; }
-.nav a { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 43px; padding: 0 14px; border-radius: 11px; color: #d7d1df; font-size: 13px; transition: background .16s ease, color .16s ease, transform .16s ease; }
+.nav a { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 39px; padding: 0 14px; border-radius: 11px; color: #d7d1df; font-size: 13px; transition: background .16s ease, color .16s ease, transform .16s ease; }
 .nav a:hover { background: #3c3651; color: #fff; transform: translateX(2px); }
 .nav a.active { background: #f7aac7; color: #30273c; box-shadow: 3px 3px 0 #141123; }
 .nav a.active::before { display: none; }
@@ -300,6 +300,20 @@ a.dashboard-stat small { color: var(--accent-ink); }
 #edit-dialog { width: min(400px,90%); padding: 22px; border-radius: 14px; border: 1px solid var(--rule); color: var(--ink); }
 #edit-dialog::backdrop { background: #11172466; }
 #edit-dialog :is(input,textarea) { width: 100%; margin: 16px 0; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; resize: vertical; }
+
+/* CC Switch */
+.model-actions { display: flex; flex-wrap: wrap; margin-top: auto; gap: 6px; }
+.model-actions .btn { flex: 1 0 auto; padding: 0 9px; }
+.switch-layout { display: grid; gap: 14px; grid-template-columns: minmax(0,1.35fr) minmax(230px,1fr); align-items: start; }
+.cc-form label { display: grid; gap: 5px; margin-bottom: 14px; font-weight: 600; }
+.cc-form select { width: 100%; min-width: 0; min-height: 38px; font-size: 12px; font-weight: 400; }
+.cc-preview { padding: 14px; background: var(--accent-soft); border-radius: 11px; }
+.cc-preview code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.cc-preview p, .cc-tools p, .cc-form .hint { color: var(--ink-2); font-size: 12px; line-height: 1.7; margin: 12px 0; }
+.cc-preview p { margin: 4px 0 0; }
+.cc-form .button { width: 100%; min-height: 38px; }
+#cc-result:not(:empty) { margin-top: 14px; padding: 14px; border: 1px solid var(--rule); border-radius: 11px; background: white; overflow-wrap: anywhere; }
+@container workspace (max-width: 660px) { .switch-layout { grid-template-columns: minmax(0,1fr); } }
 
 @media (max-width:1050px) {
   :root { --pad: 20px; }

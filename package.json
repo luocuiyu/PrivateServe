@@ -5,7 +5,10 @@
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
   "scripts": {
+    "cc:prepare": "node cc-switch.cjs --prepare",
+    "prestart": "npm run cc:prepare",
     "start": "electron .",
+    "predist": "npm run cc:prepare",
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
@@ -25,10 +28,20 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "cc-switch.cjs",
       "tray.png",
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "release/cc-switch",
+        "to": "cc-switch",
+        "filter": ["cc-switch.exe", "portable.ini"]
+      },
+      {
+        "from": "CC-Switch-LICENSE.txt",
+        "to": "cc-switch/LICENSE.txt"
+      },
       {
         "from": "icon.ico",
         "to": "icon.ico"

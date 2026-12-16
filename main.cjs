@@ -134,6 +134,7 @@ ipcMain.handle('update:download', () => {
 ipcMain.handle('update:install', () => {
   if (updateState.status === 'downloaded') autoUpdater.quitAndInstall()
 })
+require('./cc-switch.cjs').register(app, ipcMain, () => window)
 ipcMain.handle('app:version', () => app.getVersion())
 
 if (!app.requestSingleInstanceLock()) app.quit()

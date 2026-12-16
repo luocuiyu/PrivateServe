@@ -11,6 +11,18 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 - “测试全部”会先提示请求数，支持中途停止。修改账号名、分组名、上游密钥和手动输入模型 ID 均使用应用内对话框。
 - 软件更新页显示下载量、速度和预计剩余时间，Windows 任务栏同步显示进度。也可以通过更新页打开 GitHub 手动下载。
 
+## CC Switch 快速接入
+
+Windows x64 安装包包含 [CC Switch v4.0.56 便携版](https://github.com/farion1231/cc-switch/releases/tag/v4.0.56)。在桌面版侧栏选择 **CC Switch → 打开完整管理器**，即可在独立窗口管理供应商、路由、MCP、Skills、提示词和其他设置。已有 CC Switch 实例可能接管打开请求。退出 PrivateServe 不会关闭管理器，使用本机模型时请保持网关运行。
+
+1. 在“模型目录”找到模型或模型池，点击“接入 CC Switch”。也可在侧栏的 CC Switch 页面直接选择模型。
+2. 选择客户端并核对地址，点击“生成专用密钥并导入”。PrivateServe 使用[官方导入协议](https://github.com/farion1231/cc-switch/blob/v4.0.56/docs/guides/deeplink-site-integration-guide-zh.md)，通过本机进程启动参数传递新生成的网关密钥。能读取进程命令行的软件可能看到该密钥。上游密钥不参与导入。
+3. 在 CC Switch 核对供应商并确认，按需开启立即切换或添加到应用配置。每次导入都会新建配置和密钥。取消导入后，在“API 密钥”按客户端名称和尾号撤销未使用的密钥。
+
+Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 与 Grok Build 通过 CC Switch 的本地路由转换为 Chat Completions，Claude Desktop 也需要本地路由映射模型。其余快捷入口使用 OpenAI Chat Completions。具体模型是否支持工具调用取决于上游。Gemini CLI 要求原生 Gemini 接口，请在完整管理器中另行配置。网页版不启动本地程序。
+
+源码运行和打包会先执行 `npm run cc:prepare`。首次准备需要 Windows 自带的 curl.exe、tar.exe 和 GitHub 网络连接，也可将官方 `CC-Switch-v4.0.56-Windows-Portable.zip` 预先放入 `release/`。构建脚本验证压缩包和程序的 SHA-256，首次打开时将已验证的组件复制到应用数据目录，以避免管理器运行时锁定安装目录。CC Switch 由 Jason Young 发布，采用 [MIT 许可证](CC-Switch-LICENSE.txt)。
+
 ## 夸克 KBot
 
 “来源与账号”的“连接概况”提供“连接夸克 KBot”按钮。已安装夸克的电脑会打开 KBot 登录页；在夸克浏览器里完成登录后点击“刷新目录”，即可使用 `kbot/` 开头的 7 个聊天模型。软件会显示当前账号的可用额度、5 小时及 7 天剩余额度。未安装夸克时，界面提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克；仅有普通浏览器 Cookie 不能完成调用。
