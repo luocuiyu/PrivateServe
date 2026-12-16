@@ -11,7 +11,7 @@ let serverProcess
 let ownsServer = false
 let tray
 let isQuitting = false
-let hideNoticeShown = false
+let exitPending = false
 
 function showWindow() {
   if (!window || window.isDestroyed()) createWindow()
@@ -77,15 +77,13 @@ function createWindow() {
   window.webContents.once('did-finish-load', () => {
     if (app.isPackaged) setTimeout(() => { checkForUpdates() }, 2000)
   })
+  // Keep the native container alive while CC restores its routing state.
   window.on('close', event => {
-    if (isQuitting || !tray) return
+    if (isQuitting) return
     event.preventDefault()
-    window.hide()
-    if (!hideNoticeShown) {
-      hideNoticeShown = true
-      try { tray.displayBalloon({ title: 'PrivateServe', content: '本机 API 正在后台运行。双击托盘图标可重新打开。' }) } catch { /* notifications may be disabled */ }
-    }
+    quitTogether()
   })
+  manager.start().catch(() => { /* The embedded page provides retry and diagnostic text. */ })
   window.webContents.setWindowOpenHandler(({ url: target }) => {
     if (target.startsWith('https://') || /^http:\/\/127\.0\.0\.1:\d+\/$/.test(target)) shell.openExternal(target)
     return { action: 'deny' }
@@ -134,10 +132,7 @@ ipcMain.handle('update:download', () => {
   return downloadPromise
 })
 ipcMain.handle('update:install', () => {
-  if (updateState.status === 'downloaded') {
-    isQuitting = true
-    manager.stop().then(() => autoUpdater.quitAndInstall())
-  }
+  if (updateState.status === 'downloaded') quitTogether(true)
 })
 const manager = require('./cc-switch.cjs').register(app, ipcMain, () => window)
 ipcMain.handle('app:version', () => app.getVersion())
@@ -151,11 +146,18 @@ else {
   })
   app.on('activate', showWindow)
 }
+async function quitTogether(install = false) {
+  if (exitPending || isQuitting) return
+  exitPending = true
+  await manager.stop()
+  isQuitting = true
+  if (install) autoUpdater.quitAndInstall()
+  else app.quit()
+}
 app.on('before-quit', event => {
   if (!isQuitting) {
     event.preventDefault()
-    isQuitting = true
-    manager.stop().finally(() => app.quit())
+    quitTogether()
     return
   }
   if (ownsServer && serverProcess) serverProcess.kill()

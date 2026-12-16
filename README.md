@@ -31,7 +31,7 @@ KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流
 
 ## 启动
 
-安装版：从 [GitHub Releases](https://github.com/luocuiyu/PrivateServe/releases) 下载并运行安装包，之后从开始菜单打开。桌面窗口会启动本机 API 服务。点击窗口右上角的关闭按钮会隐藏到系统托盘，API 服务继续运行；双击托盘图标可重新打开，右键托盘图标选择“退出并停止服务”才会结束由桌面程序启动的服务。
+安装版：从 [GitHub Releases](https://github.com/luocuiyu/PrivateServe/releases) 下载并运行安装包，之后从开始菜单打开。PrivateServe 启动后会自动在后台加载内嵌 CC Switch，主页可以直接使用。退出程序或重启安装更新时，先通知 CC Switch 清理路由，再关闭由 PrivateServe 启动的本机网关。独立运行的网关由原启动方管理。
 
 源码运行：需要 Node.js 20 或更新版本，执行 `npm install` 和 `npm start`。双击 `start.cmd` 可单独启动网页版后台。
 

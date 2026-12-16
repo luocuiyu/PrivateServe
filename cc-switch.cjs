@@ -51,12 +51,15 @@ async function sendProvider(target, client, model, start, request = fetch) {
 function register(app, ipcMain, getWindow) {
   let panel
   let busy = false
+  function getPanel() {
+    if (!panel) panel = new Panel(app, getWindow())
+    return panel
+  }
   function check(event) {
     const frame = event.senderFrame
     if (!frame || frame !== getWindow()?.webContents.mainFrame || new URL(frame.url).origin !== gateway)
       throw Error('请从本机控制台打开')
-    if (!panel) panel = new Panel(app, getWindow())
-    return panel
+    return getPanel()
   }
   ipcMain.handle('cc-switch:info', () => ({clients,version}))
   ipcMain.handle('cc-switch:layout', async (event, rect) => {
@@ -77,6 +80,7 @@ function register(app, ipcMain, getWindow) {
     } finally { busy = false }
   })
   return {
+    start: () => getPanel().start(),
     hide: () => panel?.layout(null),
     stop: () => panel?.stop() ?? Promise.resolve()
   }
