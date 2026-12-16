@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>连接 QuWork</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px "Microsoft YaHei UI", sans-serif; overflow: hidden; color: #30202b; }
+    header { height: 88px; display: flex; align-items: center; gap: 14px; padding: 0 22px;
+      background: #fff5f9; border-bottom: 1px solid #e7c6d5; }
+    section { flex: 1; }
+    strong { font-size: 17px; }
+    p { margin: 5px 0 0; font-size: 13px; color: #6b475a; }
+    button { font: inherit; font-weight: 600; background: white; color: #644252; border: 1px solid #dcc4d0;
+      padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
+      height: 46px; border-radius: 10px; cursor: pointer; }
+    button:hover { background: #fae4ef; }
+    button:focus-visible { outline: 3px solid #5e2a49; outline-offset: 3px; }
+    #finish { min-width: 180px; height: 50px; color: white; font-size: 17px; background: #a21c55;
+      border-color: #93164b; box-shadow: 0 3px 8px #8a13452b; }
+    #finish:hover { background: #861442; }
+    #finish:active { transform: translateY(1px); }
+    button:disabled { cursor: wait; opacity: .7; }
+    kbd { font: 12px "Segoe UI", sans-serif; padding: 2px 6px; border-radius: 5px; border: 1px solid #ffffff70; }
+    @media(max-width:700px) {
+      header { padding: 0 14px; gap: 9px; }
+      kbd { display: none; }
+      #finish { min-width: 126px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <section><strong>连接 QuWork</strong><p id="hint" role="status">在下方登录后，点击右侧的「完成授权」。</p></section>
+    <button id="cancel">取消</button>
+    <button id="finish" aria-keyshortcuts="Control+Enter">
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg>
+      <span>完成授权</span><kbd>Ctrl + Enter</kbd>
+    </button>
+  </header>
+</body>
+</html>

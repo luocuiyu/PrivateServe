@@ -1,4 +1,5 @@
-const { BrowserWindow, Menu, dialog } = require('electron')
+const { BrowserWindow, WebContentsView, dialog } = require('electron')
+const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 
 const origin = 'https://quwork.cn'
@@ -10,14 +11,32 @@ async function login (parent, gateway) {
   if (active) throw Error('已有 QuWork 登录窗口。')
   if (!gateway?.connected) throw Error('请使用桌面版启动网关，或手动输入模型令牌。')
   const win = new BrowserWindow({
-    parent, width: 880, height: 740, title: '登录 QuWork · 登录后点击菜单「完成授权」',
+    parent, width: 880, height: 800, minWidth: 590, minHeight: 530, title: '连接 QuWork',
+    webPreferences: {
+      preload: path.join(__dirname, 'quwork-authorization.cjs'),
+      sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false
+    }
+  })
+  win.setMenu(null)
+  // Only the local toolbar can confirm or cancel. The login page has no preload.
+  const view = new WebContentsView({
     webPreferences: {
       partition: 'quwork-' + randomUUID(), nodeIntegration: false, sandbox: true,
       contextIsolation: true, devTools: false
     }
   })
   active = true
-  const page = win.webContents
+  const toolbar = win.webContents
+  const page = view.webContents
+  win.contentView.addChildView(view)
+  const layout = () => {
+    const [width, height] = win.getContentSize()
+    view.setBounds({ x: 0, y: 88, width, height: Math.max(0, height - 88) })
+  }
+  layout()
+  win.on('resize', layout)
+  toolbar.on('will-navigate', event => event.preventDefault())
+  toolbar.setWindowOpenHandler(() => ({ action: 'deny' }))
   const session = page.session
   session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   page.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -33,6 +52,7 @@ async function login (parent, gateway) {
       async function finish () {
         if (busy) return
         busy = true
+        toolbar.send('quwork:busy', true)
         try {
           if (new URL(page.getURL()).origin !== origin) throw Error('请先回到 QuWork 页面完成登录。')
           const consent = await dialog.showMessageBox(win, {
@@ -56,16 +76,28 @@ async function login (parent, gateway) {
             win.setClosable(true)
             await dialog.showMessageBox(win, { type: 'warning', message: error.message })
           }
-        } finally { busy = false }
+        } finally {
+          busy = false
+          if (!toolbar.isDestroyed()) toolbar.send('quwork:busy', false)
+        }
       }
-      win.setMenu(Menu.buildFromTemplate([
-        { label: '完成授权', accelerator: 'Ctrl+Enter', click: finish },
-        { label: '取消登录', click: () => { if (!busy) win.close() } }
-      ]))
-      win.loadURL(origin + '/chat/login').catch(() => reject(Error('QuWork 登录页加载失败，请检查网络。')))
+      toolbar.ipc.on('quwork:finish', finish)
+      toolbar.ipc.on('quwork:cancel', () => { if (!busy) win.close() })
+      for (const content of [toolbar, page]) {
+        content.on('before-input-event', (event, input) => {
+          if (input.type === 'keyDown' && input.control && input.key === 'Enter') {
+            event.preventDefault()
+            if (!input.isAutoRepeat) finish()
+          }
+        })
+      }
+      win.loadFile(path.join(__dirname, 'quwork-authorization.html'))
+        .then(() => page.loadURL(origin + '/chat/login'))
+        .catch(() => reject(Error('QuWork 登录页加载失败，请检查网络。')))
     })
   } finally {
     active = false
+    if (!page.isDestroyed()) page.close()
     if (!win.isDestroyed()) win.destroy()
     await session.clearStorageData().catch(() => {})
   }

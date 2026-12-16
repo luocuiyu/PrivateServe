@@ -27,6 +27,8 @@
       "main.cjs",
       "preload.cjs",
       "quwork-login.cjs",
+      "quwork-authorization.cjs",
+      "quwork-authorization.html",
       "cc-switch.cjs",
       "embedded/host.cjs",
       "tray.png",
