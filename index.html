@@ -19,35 +19,41 @@
     </a>
     <nav class="nav" aria-label="页面导航">
       <span class="nav-group-label">工作空间</span>
-      <a href="#overview" class="active"><span class="nav-symbol" aria-hidden="true">⌂</span><span class="nav-label">总览</span></a>
-      <a href="#sources"><span class="nav-symbol" aria-hidden="true">⌁</span><span class="nav-label">来源与账号</span></a>
-      <a href="#models"><span class="nav-symbol" aria-hidden="true">▦</span><span class="nav-label">模型目录</span></a>
-      <a href="#pool"><span class="nav-symbol" aria-hidden="true">↬</span><span class="nav-label">模型池</span></a>
-      <a href="#keys"><span class="nav-symbol" aria-hidden="true">◇</span><span class="nav-label">API 密钥</span></a>
+      <a href="#overview" class="active" title="总览" aria-label="总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z"/></svg><span class="nav-label">总览</span></a>
+      <a href="#sources" title="来源与账号" aria-label="来源与账号"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H4v5h4z M20 14h-4v5h4z M8 7.5h5a4 4 0 0 1 4 4V14 M16 16.5h-5a4 4 0 0 1-4-4V10"/></svg><span class="nav-label">来源与账号</span></a>
+      <a href="#models" title="模型目录" aria-label="模型目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg><span class="nav-label">模型目录</span></a>
+      <a href="#pool" title="模型池" aria-label="模型池"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6v5H3z M15 3h6v5h-6z M15 16h6v5h-6z M9 8h3v11h3 M12 9V5h3"/></svg><span class="nav-label">模型池</span></a>
+      <a href="#keys" title="API 密钥" aria-label="API 密钥"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 11a6 6 0 1 0-3-3L2 16v5h5v-3h3v-3z M16 7h.1"/></svg><span class="nav-label">API 密钥</span></a>
       <span class="nav-group-label">其他</span>
-      <a href="#guide"><span class="nav-symbol" aria-hidden="true">▤</span><span class="nav-label">操作指引</span></a>
-      <a href="#updates"><span class="nav-symbol" aria-hidden="true">↻</span><span class="nav-label">软件更新</span></a>
-      <a href="#settings"><span class="nav-symbol" aria-hidden="true">⚙</span><span class="nav-label">界面设置</span></a>
+      <a href="#guide" title="操作指引" aria-label="操作指引"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg><span class="nav-label">操作指引</span></a>
+      <a href="#updates" title="软件更新" aria-label="软件更新"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6 M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6"/></svg><span class="nav-label">软件更新</span></a>
+      <a href="#settings" title="界面设置" aria-label="界面设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span class="nav-label">界面设置</span></a>
     </nav>
-    <div class="rail-foot">
-      <div class="local-pill" title="服务仅监听 127.0.0.1"><span class="pulse-dot" aria-hidden="true"></span><span>本机服务运行中</span></div>
-      <small>仅监听 127.0.0.1</small>
+    <div class="rail-foot"><a href="#updates" id="app-version">PrivateServe</a><small>仅本机可访问</small>
     </div>
   </header>
 
   <main class="main" id="main">
     <div class="view-head">
       <div class="view-head-main"><span class="view-kicker">工作区</span><span id="view-breadcrumb" class="view-crumb">总览</span></div>
-      <div class="view-head-right"><div class="view-head-status"><i aria-hidden="true"></i>服务运行中</div><img src="/brand-icon.png" alt="" class="view-avatar"></div>
+      <div class="view-head-right">
+        <button class="find-model" id="find-model" type="button">查找模型 <kbd>Ctrl K</kbd></button>
+        <span class="view-head-status" id="gateway-status" role="status">正在检测</span>
+      </div>
     </div>
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
     <section class="view" id="overview" aria-labelledby="overview-title">
       <div class="page-head hero-head">
-        <div class="page-head-text"><p class="overline">✦ 一切准备就绪</p><h1 id="overview-title">你的模型，就位啦。</h1><p class="lead">把分散的模型来源，收进同一个本机入口。</p><div class="hero-actions"><a class="button primary" href="#sources" data-source-tab="external">添加上游 <span aria-hidden="true">→</span></a><a class="button" href="#models">浏览模型</a></div></div>
+        <div class="page-head-text"><p class="overline" id="welcome-state">✦ 正在连接本机服务</p><h1 id="overview-title">你的模型，就位啦。</h1><p class="lead">把分散的模型来源，收进同一个本机入口。</p><div class="hero-actions"><a class="button primary" href="#sources" data-source-tab="external">添加上游 <span aria-hidden="true">→</span></a><a class="button" href="#models" data-catalog="all">浏览模型</a></div></div>
         <span class="hero-sticker">仅在本机 ♥</span><img class="hero-art" src="/brand-icon.png" alt="">
       </div>
-      <div class="dashboard-grid" aria-label="运行摘要"><div class="dashboard-stat"><span>本机服务</span><strong>运行中</strong><small>127.0.0.1</small></div><div class="dashboard-stat"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>已接入的模型</small></div><div class="dashboard-stat"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>模型池中的分组</small></div></div>
+      <div class="dashboard-grid" aria-label="运行摘要">
+        <div class="dashboard-stat"><span>本机服务</span><strong id="service-state">检测中</strong><small id="uptime">正在连接…</small></div>
+        <a class="dashboard-stat" href="#models" data-catalog="all"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>浏览全部来源 →</small></a>
+        <a class="dashboard-stat" href="#models" data-catalog="favorites"><span>我的收藏</span><strong id="favorite-count">—</strong><small>查看常用模型 →</small></a>
+        <a class="dashboard-stat" href="#pool"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>配置模型池 →</small></a>
+      </div>
       <div class="overview-grid">
         <section class="block" aria-labelledby="connect-title">
           <div class="block-head"><h2 id="connect-title">连接你的 CLI</h2><span class="block-note">接入配置</span></div>
@@ -77,13 +83,25 @@
       </div>
       <section class="block route-panel" aria-labelledby="external-title"><div class="block-head"><h2 id="external-title">添加上游来源</h2><span class="block-note">独立接入 · OpenAI 兼容</span></div><p class="hint">选择来源，填入该来源的 API Key，再获取它实际提供的模型。这里的 Key 只保存在本机。</p><form id="external-form" class="external-form"><label>来源<select id="external-preset"></select></label><label>来源 ID<input id="external-id" required maxlength="32" placeholder="例如 openrouter"></label><label>名称<input id="external-name" required maxlength="60" placeholder="显示名称"></label><label class="external-wide">API Base URL<input id="external-url" required type="url" placeholder="https://example.com/v1"></label><label class="external-wide">上游 API Key<input id="external-key" type="password" autocomplete="off" placeholder="不需要 Key 的本机服务可留空"></label><button class="button primary" type="submit">保存并获取模型</button></form><div id="external-entries" class="pool-regions">正在读取上游来源…</div></section>
       <section class="block route-panel" aria-labelledby="source-pool-title"><div class="block-head"><h2 id="source-pool-title">多来源模型池</h2><span class="block-note">本机路由 · pool/auto</span></div><p class="hint">旧模型保留在默认组；自定义组内按请求轮询，失败时尝试组内下一个模型。pool/auto 覆盖全部分组。</p><div class="pool-controls"><label>全部分组的起点 <select id="source-pool-strategy"><option value="priority">默认组优先</option><option value="round-robin">分组轮换</option></select></label><label class="pool-model-select">默认组添加模型 <select id="source-pool-add-model"><option value="">正在读取模型…</option></select></label><button class="button" id="source-pool-add" type="button">加入默认组</button></div><div id="source-pool-targets" class="pool-regions">尚未添加模型</div><form id="source-pool-group-form" class="pool-group-form"><label>分组名称 <input id="source-pool-group-name" maxlength="40" required placeholder="例如：编程模型"></label><label>调用 ID <span class="pool-id-field"><span>pool/</span><input id="source-pool-group-id" maxlength="32" required pattern="[A-Za-z][A-Za-z0-9-]{1,31}" title="以英文字母开头，后接英文字母、数字或连字符，共 2–32 位；自动转为小写" placeholder="coding"></span></label><button class="button" type="submit">新建分组</button></form><p class="hint">例如填写 coding，创建后可在 CLI 的模型栏直接使用 <code>pool/coding</code>。分组 ID 创建后固定。</p><div id="source-pool-groups" class="pool-group-list"></div><p id="source-pool-last" class="hint">上次路由：暂无</p></section>
-      <div class="overview-bottom"><section class="block overview-sources" aria-labelledby="overview-sources-title"><div class="block-head"><h2 id="overview-sources-title">模型来源</h2><a class="text-link" href="#sources">管理全部 →</a></div><div id="overview-source-summary"><div class="overview-source"><strong>WorkBuddy</strong><small>正在读取…</small></div><div class="overview-source"><strong>夸克 KBot</strong><small>正在读取…</small></div><div class="overview-source"><strong>本机 OpenCode</strong><small>正在读取…</small></div></div></section>
-      <div class="quick-grid"><div class="block-head"><h2>快捷操作</h2><a class="text-link" href="#guide">查看指引 →</a></div><div class="quick-links">
-        <a class="quick-link" href="#sources" data-source-tab="external"><span class="quick-icon" aria-hidden="true">＋</span><span class="quick-link-text"><strong>添加来源</strong><small>接入新的上游</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-        <a class="quick-link" href="#keys"><span class="quick-icon" aria-hidden="true">◇</span><span class="quick-link-text"><strong>生成密钥</strong><small>给 CLI 使用</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-        <a class="quick-link" href="#pool"><span class="quick-icon" aria-hidden="true">◎</span><span class="quick-link-text"><strong>配置模型池</strong><small>分组轮询与故障切换</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-        <a class="quick-link" href="#models"><span class="quick-icon" aria-hidden="true">▦</span><span class="quick-link-text"><strong>测试上游模型</strong><small>查看倍率、上下文与可用状态</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-      </div></div></div>
+      <div class="overview-bottom">
+        <section class="block overview-sources" aria-labelledby="overview-sources-title">
+          <div class="block-head"><h2 id="overview-sources-title">来源状态</h2><a class="text-link" href="#sources" data-source-tab="status">管理来源 →</a></div>
+          <div id="overview-source-summary"></div>
+        </section>
+        <div class="overview-tools">
+          <section class="block endpoints">
+            <div class="block-head"><h2>接入地址</h2><a class="text-link" href="#guide">配置指引 →</a></div>
+            <label>OpenAI 兼容</label><div class="endpoint"><code id="home-openai"></code><button class="button" data-copy="home-openai" aria-label="复制 OpenAI 地址">复制</button></div>
+            <label>Anthropic 兼容</label><div class="endpoint"><code id="home-anthropic"></code><button class="button" data-copy="home-anthropic" aria-label="复制 Anthropic 地址">复制</button></div>
+          </section>
+          <section class="block shortcuts">
+            <h2>快捷操作</h2>
+            <a href="#sources" data-source-tab="external">添加上游</a>
+            <a href="#keys">管理 API 密钥</a>
+            <a href="#pool">配置模型池</a>
+          </section>
+        </div>
+      </div>
     </section>
 
     <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">来源管理 / 连接概况</p><h1 id="sources-page-title">来源与账号</h1><p class="lead">查看各来源的连接状态，管理 WorkBuddy 账号与扩展上游。</p></div></div><div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面"><button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button><button type="button" data-source-view="workbuddy" role="tab" aria-selected="false">WorkBuddy 账号</button><button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button></div><div id="sources-layout" class="sources-layout"></div></section>
@@ -109,10 +127,10 @@
     </section>
 
     <section class="view" id="models" aria-labelledby="models-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">上游模型目录</h1><p class="lead">按来源与厂商浏览模型，复制 ID 或检查是否可用。</p></div><div class="page-actions"><button class="button primary" id="test-all" type="button" disabled>一键测试全部</button><button class="button" id="refresh-models" type="button">刷新目录</button></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">模型目录</h1><p class="lead">跨来源查找模型，收藏常用的调用 ID。</p></div><div class="page-actions"><button class="button primary" id="test-all" type="button" disabled>测试全部</button><button class="button" id="refresh-models" type="button">刷新目录</button></div></div>
       <div class="source-tabs" id="model-sources" role="tablist" aria-label="模型来源"></div>
       <section class="catalog" aria-labelledby="active-source-title">
-        <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p><p class="catalog-count"><span id="source-count">—</span><span class="catalog-count-label">当前来源</span></p></div><label class="search-box"><span aria-hidden="true">⌕</span><span class="sr-only">搜索当前来源的模型</span><input id="model-search" type="search" placeholder="搜索模型名称或 ID"></label></div>
+        <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p><p class="catalog-count"><span id="source-count">—</span></p></div><label class="search-box"><span aria-hidden="true"></span><span class="sr-only">搜索模型</span><input id="model-search" type="search" placeholder="搜索名称、ID 或厂商"></label></div>
         <div class="catalog-tools"><div id="workbuddy-regions" class="segmented" aria-label="WorkBuddy 版本" hidden><button type="button" data-region="all" class="active">全部</button><button type="button" data-region="cn">国内版</button><button type="button" data-region="global">国际版</button></div><div class="vendor-toolbar"><span id="vendor-summary" class="vendor-summary">目录加载中</span><label class="vendor-select"><span>厂商</span><span id="vendor-selected-icon" class="vendor-icon" aria-hidden="true"><img src="/vendor-icons/generic.svg" alt=""></span><select id="vendor-filter" aria-label="筛选模型厂商"><option value="all">全部厂商</option></select></label></div></div>
         <div class="catalog-meta"><span id="test-progress" aria-live="polite">目录由上游实时提供</span><span id="visible-count"></span></div>
         <div id="models-list" class="model-groups" role="tabpanel">正在读取上游模型目录…</div>
@@ -122,7 +140,8 @@
 
     <section class="view" id="updates" aria-labelledby="updates-title" hidden>
       <div class="page-head"><div class="page-head-text"><p class="overline">应用 / 更新</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
-      <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
+      <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="download-info" id="download-info" hidden><progress id="download-progress" max="100" aria-label="下载进度"></progress><div id="download-details"></div></div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
+      <a class="text-link release-link" href="https://github.com/luocuiyu/PrivateServe/releases/latest" target="_blank" rel="noopener">查看更新说明或手动下载安装包 ↗</a>
     </section>
 
     <section class="view settings-view" id="settings" aria-labelledby="settings-title" hidden>
@@ -154,13 +173,21 @@
   <p>新版本已准备好下载。现在更新吗？</p>
   <div class="update-prompt-actions"><button class="button primary" id="start-update" type="button">立即更新</button><button class="button" id="later-update" type="button">稍后</button></div>
 </aside>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form method="dialog">
+    <h2 id="edit-title"></h2>
+    <input aria-labelledby="edit-title" id="edit-line" autocomplete="off">
+    <textarea aria-labelledby="edit-title" id="edit-lines" rows="7" spellcheck="false"></textarea>
+    <div class="dialog-actions"><button class="button" type="button" id="edit-cancel">取消</button><button class="button primary" value="save">保存</button></div>
+  </form>
+</dialog>
 <dialog id="key-dialog" class="key-dialog" aria-labelledby="key-dialog-title"><div class="dialog-head"><span class="dialog-icon" aria-hidden="true">⌁</span><h2 id="key-dialog-title">保存你的 API Key</h2></div><p class="hint">完整 Key 只显示这一次。复制并保存后再关闭窗口。</p><input id="key-secret" aria-label="新 API Key" readonly><div id="copy-status" class="copy-status" aria-live="polite"></div><div class="dialog-actions"><button class="button primary" id="copy-key" type="button">复制 Key</button><button class="button" id="close-key-dialog" type="button">我已保存，关闭</button></div></dialog>
   <script>
     const base = location.origin
     const $ = id => document.getElementById(id)
     const displayFonts={system:'"Microsoft YaHei UI", "Segoe UI Variable Text", "Segoe UI", sans-serif',yahei:'"Microsoft YaHei UI", "Microsoft YaHei", sans-serif',dengxian:'"DengXian", "Microsoft YaHei UI", sans-serif',songti:'"SimSun", "Songti SC", serif'}
     const displayKey='private-serve-display-v1'
-    function applyDisplaySettings(settings){const font=Object.hasOwn(displayFonts,settings?.font)?settings.font:'system',scale=[100,110,120,130,140].includes(Number(settings?.scale))?Number(settings.scale):120;document.documentElement.style.setProperty('--app-font-family',displayFonts[font]);document.body.style.zoom=`${scale}%`;$('setting-font').value=font;$('setting-scale').value=String(scale);return {font,scale}}
+    function applyDisplaySettings(settings){const font=Object.hasOwn(displayFonts,settings?.font)?settings.font:'system',scale=[100,110,120,130,140].includes(Number(settings?.scale))?Number(settings.scale):120;document.documentElement.style.setProperty('--app-font-family',displayFonts[font]);document.body.style.zoom=`${scale}%`;document.documentElement.style.setProperty('--screen-height',`${10000/scale}vh`);$('setting-font').value=font;$('setting-scale').value=String(scale);return {font,scale}}
     let displaySettings
     try{displaySettings=applyDisplaySettings(JSON.parse(localStorage.getItem(displayKey)||'{}'))}catch{displaySettings=applyDisplaySettings({})}
     function saveDisplaySettings(){displaySettings=applyDisplaySettings({font:$('setting-font').value,scale:$('setting-scale').value});try{localStorage.setItem(displayKey,JSON.stringify(displaySettings));$('setting-status').textContent='已自动保存'}catch{$('setting-status').textContent='当前环境无法保存设置'}}
@@ -175,7 +202,45 @@
     sourceGrid.className='source-grid'
     sourceGrid.append(...sourceList.querySelectorAll('.source-row'))
     sourceList.prepend(sourceGrid)
-    function renderOverviewSources(){const rows=[['WorkBuddy','accounts','upstream-badge'],['夸克 KBot','kbot-detail','kbot-badge'],['本机 OpenCode','opencode-detail','opencode-badge']];$('overview-source-summary').innerHTML=rows.map(([name,detail,badge])=>`<div class="overview-source"><span class="overview-source-icon">${name[0]}</span><span><strong>${name}</strong><small>${$(detail).textContent}</small></span><em>${$(badge).textContent}</em></div>`).join('')}
+    $('home-openai').textContent = `${base}/v1`
+    $('home-anthropic').textContent = base
+
+    function renderOverviewSources() {
+      const summary = $('overview-source-summary')
+      summary.replaceChildren(...Array.from(sourceGrid.children, row => {
+        const badge = row.querySelector('.badge')
+        const label = badge.textContent
+        badge.dataset.tone = ['已连接','已配置'].includes(label) ? 'online' : label === '不可用' ? 'error' : 'idle'
+        const item = document.createElement('div')
+        item.className = 'overview-source'
+        const name = row.querySelector('strong').cloneNode(true)
+        name.title = row.querySelector('small').textContent
+        item.append(name, badge.cloneNode(true))
+        item.lastChild.removeAttribute('id')
+        return item
+      }))
+    }
+    function editValue(title, initial = '', kind = 'text') {
+      const dialog = $('edit-dialog')
+      const multi = kind === 'multi'
+      const field = multi ? $('edit-lines') : $('edit-line')
+      $('edit-title').textContent = title
+      $('edit-lines').hidden = !multi
+      $('edit-line').hidden = multi
+      $('edit-line').type = kind === 'password' ? 'password' : 'text'
+      field.value = initial
+      dialog.returnValue = ''
+      return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+          const value = dialog.returnValue === 'save' ? field.value : null
+          field.value = ''
+          resolve(value)
+        }, {once:true})
+        dialog.showModal()
+        field.select()
+      })
+    }
+    $('edit-cancel').onclick = () => $('edit-dialog').close('cancel')
     new MutationObserver(renderOverviewSources).observe(sourceGrid,{subtree:true,childList:true,characterData:true})
     renderOverviewSources()
     const workbuddyBlock=document.createElement('section')
@@ -200,7 +265,6 @@
     async function json(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const data=await r.json();if(!r.ok)throw new Error(data?.error?.message||data?.error||`HTTP ${r.status}`);return data}
     async function loadKeys(){const {keys}=await json('/admin/keys');const host=$('keys-list');if(!keys.length){host.innerHTML='<div class="empty"><strong>还没有 API Key</strong><span>为每个 CLI 创建独立 Key，便于单独撤销。</span></div>';return}host.innerHTML=keys.map(k=>`<div class="key"><div class="key-info"><div class="key-name">${escapeHtml(k.name)}</div><div class="key-meta"><code>${escapeHtml(k.prefix)}••••••${escapeHtml(k.suffix)}</code><span>·</span>${k.rotatedAt?'重新生成于':'创建于'} ${new Date(k.rotatedAt||k.createdAt).toLocaleString()}</div></div><div class="row"><button class="btn" data-rotate="${k.id}">重新生成</button><button class="btn danger" data-delete="${k.id}">撤销</button></div></div>`).join('');host.querySelectorAll('[data-rotate]').forEach(b=>b.onclick=async()=>{if(!confirm('重新生成后，旧 Key 会立即失效。是否继续？'))return;try{const result=await json(`/admin/keys/${b.dataset.rotate}/rotate`,{method:'POST'});showSecret(result.key.secret);await loadKeys()}catch(e){notice(e.message,true)}});host.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('撤销后，使用此 Key 的 CLI 将无法继续调用。确认撤销？'))return;try{await json(`/admin/keys/${b.dataset.delete}`,{method:'DELETE'});await loadKeys();toast('API Key 已撤销')}catch(e){notice(e.message,true)}})}
     function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-    function modelNameWithMultiplier(model){const name=model.display_name||model.id;const value=model.credit_multiplier;if(value===null||value===undefined||!Number.isFinite(Number(value)))return name;return `${name} · x${Number(value).toFixed(2)}`}
     function showSecret(secret){$('key-secret').value=secret;$('copy-status').textContent='';$('key-dialog').showModal();$('key-secret').focus();$('key-secret').select()}
     $('key-dialog').addEventListener('cancel',e=>e.preventDefault())
     $('key-dialog').addEventListener('close',()=>{$('key-secret').value='';$('copy-status').textContent=''})
@@ -211,7 +275,42 @@
     document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText($(b.dataset.copy).textContent))
     document.querySelectorAll('[data-copy-text]').forEach(b=>b.onclick=()=>copyText(b.dataset.copyText,'模型 ID 已复制'))
     document.querySelectorAll('[data-source-tab]').forEach(link=>link.onclick=()=>showSourceView(link.dataset.sourceTab))
-    async function loadHealth(){try{const h=await json('/healthz');$('accounts').innerHTML=`国内版 ${h.regions.cn} 个账号 · 国际版 ${h.regions.global} 个账号`;$('upstream-badge').textContent=h.regions.cn+h.regions.global>0?'已连接':'未连接'}catch(e){$('accounts').textContent=e.message;$('upstream-badge').textContent='不可用'}}
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadHealth()
+    })
+    let healthVersion = 0
+    async function loadHealth() {
+      const version = ++healthVersion
+      const status = $('gateway-status')
+      try {
+        const h = await json('/healthz', {signal:AbortSignal.timeout(5000)})
+        if (version !== healthVersion) return
+        if (!h.ok || h.service !== 'local-model-gateway') throw new Error('无法确认本机网关')
+        const {cn,global} = h.regions
+        $('accounts').textContent = `国内版 ${cn} 个账号 · 国际版 ${global} 个账号`
+        $('upstream-badge').textContent = cn + global > 0 ? '已连接' : '未连接'
+        status.dataset.tone = 'online'
+        status.textContent = '服务运行中'
+        $('service-state').textContent = '运行中'
+        $('welcome-state').textContent = '✦ 一切准备就绪'
+        $('overview-title').textContent = '你的模型，就位啦。'
+        $('overview-sources-title').textContent = '来源状态'
+        const minutes = Math.floor(h.uptime_s / 60)
+        const duration = minutes < 1 ? '不足 1 分钟' : `${minutes >= 60 ? Math.floor(minutes / 60)+' 小时 ' : ''}${minutes % 60} 分钟`
+        $('uptime').textContent = `已运行 ${duration}`
+      } catch (error) {
+        if (version !== healthVersion) return
+        status.dataset.tone = 'error'
+        status.textContent = '连接中断'
+        $('service-state').textContent = '已断开'
+        $('welcome-state').textContent = '✦ 正在尝试重新连接'
+        $('overview-title').textContent = '网关连接中断'
+        $('overview-sources-title').textContent = '来源状态（离线）'
+        $('uptime').textContent = '正在定时重试'
+        $('accounts').textContent = error.message
+        $('upstream-badge').textContent = '不可用'
+      }
+    }
     async function loadWorkbuddyPool(){
       try{
         const data=await json('/admin/workbuddy/accounts')
@@ -236,7 +335,7 @@
       const select=e.target.closest('[data-select-account]'),rename=e.target.closest('[data-rename-account]'),remove=e.target.closest('[data-remove-account]')
       try{
         if(select){await json('/admin/workbuddy/pool',{method:'POST',body:JSON.stringify({region:select.dataset.region,selectedId:select.dataset.selectAccount})});await loadWorkbuddyPool();await loadModels(true)}
-        if(rename){const name=prompt('账号显示名称',rename.dataset.name);if(name===null)return;await json(`/admin/workbuddy/accounts/${rename.dataset.renameAccount}`,{method:'PATCH',body:JSON.stringify({name})});await loadWorkbuddyPool();await loadModels(true)}
+        if(rename){const name=await editValue('账号显示名称',rename.dataset.name);if(name===null)return;await json(`/admin/workbuddy/accounts/${rename.dataset.renameAccount}`,{method:'PATCH',body:JSON.stringify({name})});await loadWorkbuddyPool();await loadModels(true)}
         if(remove){if(!confirm('移除后，该账号保存的 WorkBuddy 登录凭据会被删除。确认移除？'))return;await json(`/admin/workbuddy/accounts/${remove.dataset.removeAccount}`,{method:'DELETE'});await loadHealth();await loadWorkbuddyPool();await loadWorkbuddyCredits(true);await loadModels(true)}
       }catch(error){notice(error.message,true)}
     }
@@ -253,17 +352,25 @@
     $('wb-import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const credential=JSON.parse(await file.text());await json('/admin/workbuddy/import',{method:'POST',body:JSON.stringify({region:$('wb-region').value,credential})});toast('WorkBuddy 凭据已导入');await loadHealth();await loadWorkbuddyPool();await loadWorkbuddyCredits(true);await loadModels(true)}catch(error){notice(error.message,true)}finally{e.target.value=''}}
     $('wb-login').onclick=async()=>{const button=$('wb-login'),status=$('wb-login-status');button.disabled=true;status.textContent='正在获取登录链接…';try{const session=await json('/admin/workbuddy/login',{method:'POST',body:JSON.stringify({region:$('wb-region').value})});const loginTab=window.open(session.url,'_blank','noopener,noreferrer');if(!loginTab)status.innerHTML=`请<a href="${escapeHtml(session.url)}" target="_blank" rel="noopener">打开 WorkBuddy 登录页</a>`;else status.textContent='请在新窗口登录，正在等待授权…';const deadline=Date.now()+session.expiresIn*1000;while(Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,3000));const result=await json(`/admin/workbuddy/login/${session.id}`);if(result.status==='complete'){status.textContent='登录成功';toast('WorkBuddy 已连接');await loadHealth();await loadWorkbuddyPool();await loadWorkbuddyCredits(true);await loadModels(true);return}}throw new Error('登录超时，请重新尝试。')}catch(error){status.textContent=error.message;notice(error.message,true)}finally{button.disabled=false}}
     const modelSources=[
-      {id:'workbuddy',name:'WorkBuddy',detail:'国内版与国际版 · 多账号轮换',mark:'W',number:'01'},
-      {id:'kilo',name:'Kilo 免费模型',detail:'公开免费模型',mark:'K',number:'02'},
-      {id:'free-llm',name:'Free-LLM Router',detail:'多供应商自动路由',mark:'F',number:'03'},
-      {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话',mark:'O',number:'04'},
-      {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型',mark:'Q',number:'05'},
-      {id:'amd',name:'AMD Radeon',detail:'公开免费模型 · 需 AMD Key',mark:'A',number:'06'},
-      {id:'external',name:'扩展上游',detail:'OpenAI 兼容来源 · 可单独调用',mark:'E',number:'07'},
-      {id:'pool',name:'多来源模型池',detail:'自定义分组 · 组内轮询 · 失败换源',mark:'P',number:'08'}
+      {id:'all',name:'全部来源',detail:'跨来源搜索'},
+      {id:'favorites',name:'我的收藏',detail:'保存在本机'},
+      {id:'workbuddy',name:'WorkBuddy',detail:'国内版与国际版 · 多账号轮换'},
+      {id:'kilo',name:'Kilo 免费模型',detail:'公开免费模型'},
+      {id:'free-llm',name:'Free-LLM Router',detail:'多供应商自动路由'},
+      {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话'},
+      {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型'},
+      {id:'amd',name:'AMD Radeon',detail:'公开免费模型 · 需 AMD Key'},
+      {id:'external',name:'扩展上游',detail:'OpenAI 兼容来源 · 可单独调用'},
+      {id:'pool',name:'多来源模型池',detail:'自定义分组 · 组内轮询 · 失败换源'}
     ]
-    let activeSource='workbuddy',selectedRegion='all',selectedVendor='all',sourceTouched=false,modelPage=1
-    let modelsData=[],batchRunning=false,modelLoadVersion=0
+    let activeSource='all',selectedRegion='all',selectedVendor='all',modelPage=1
+    const favoritesKey = 'private-serve-favorites-v1'
+    let favorites = new Set()
+    try {
+      const saved = JSON.parse(localStorage.getItem(favoritesKey))
+      if (Array.isArray(saved)) favorites = new Set(saved.filter(id=>typeof id==='string'))
+    } catch { /* 收藏在当前窗口仍可用 */ }
+    let modelsData=[],batchRunning=false,stopBatch=false,modelLoadVersion=0,loadingModels=false
     let sourcePool={models:[],groups:[],strategy:'priority',last:null}
     let externalData={presets:[],entries:[]}
     function renderExternal(){
@@ -275,7 +382,7 @@
     async function loadExternal(){try{externalData=await json('/admin/external-upstreams');$('external-preset').innerHTML=externalData.presets.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');renderExternal()}catch(error){$('external-entries').textContent=error.message}}
     $('external-preset').onchange=()=>{const preset=externalData.presets.find(p=>p.id===$('external-preset').value);if(!preset)return;$('external-id').value=preset.id==='custom'?'':preset.id;$('external-name').value=preset.id==='custom'?'':preset.name;$('external-url').value=preset.baseUrl}
     $('external-form').onsubmit=async e=>{e.preventDefault();const id=$('external-id').value.trim().toLowerCase();try{await json('/admin/external-upstreams',{method:'POST',body:JSON.stringify({id,name:$('external-name').value,baseUrl:$('external-url').value,apiKey:$('external-key').value})});$('external-key').value='';await loadExternal();try{const found=await json(`/admin/external-upstreams/${encodeURIComponent(id)}/discover`,{method:'POST',body:'{}'});toast(`已接入 ${found.count} 个上游模型`)}catch(error){notice(`来源已保存；获取模型失败：${error.message}。可手动添加模型 ID。`,true)}await loadExternal();await loadModels(true)}catch(error){notice(error.message,true)}}
-    $('external-entries').onclick=async e=>{const button=e.target.closest('[data-ext-action]');if(!button)return;const id=button.dataset.extId,action=button.dataset.extAction,entry=externalData.entries.find(item=>item.id===id);if(!entry)return;try{if(action==='discover'){const found=await json(`/admin/external-upstreams/${id}/discover`,{method:'POST',body:'{}'});toast(`获取到 ${found.count} 个模型`)}else if(action==='manual'){const value=prompt('输入模型 ID；多个 ID 请每行一个。',entry.models.join('\n'));if(value===null)return;await json(`/admin/external-upstreams/${id}/models`,{method:'POST',body:JSON.stringify({models:value.split(/[\n,]+/).map(item=>item.trim()).filter(Boolean)})});toast('模型 ID 已保存')}else if(action==='key'){const value=prompt('输入新的上游 API Key（旧 Key 不会显示）');if(value===null||!value.trim())return;await json('/admin/external-upstreams',{method:'POST',body:JSON.stringify({...entry,apiKey:value.trim()})});toast('上游 Key 已更新')}else if(action==='toggle'){await json('/admin/external-upstreams',{method:'POST',body:JSON.stringify({...entry,enabled:!entry.enabled})})}else if(action==='delete'){if(!confirm(`移除 ${entry.name} 及其模型？`))return;await json(`/admin/external-upstreams/${id}`,{method:'DELETE'});toast('上游已移除')}await loadExternal();await loadModels(true)}catch(error){notice(error.message,true)}}
+    $('external-entries').onclick=async e=>{const button=e.target.closest('[data-ext-action]');if(!button)return;const id=button.dataset.extId,action=button.dataset.extAction,entry=externalData.entries.find(item=>item.id===id);if(!entry)return;try{if(action==='discover'){const found=await json(`/admin/external-upstreams/${id}/discover`,{method:'POST',body:'{}'});toast(`获取到 ${found.count} 个模型`)}else if(action==='manual'){const value=await editValue('模型 ID，每行一个',entry.models.join('\n'),'multi');if(value===null)return;await json(`/admin/external-upstreams/${id}/models`,{method:'POST',body:JSON.stringify({models:value.split(/[\n,]+/).map(item=>item.trim()).filter(Boolean)})});toast('模型 ID 已保存')}else if(action==='key'){const value=await editValue('新的上游 API Key','','password');if(value===null||!value.trim())return;await json('/admin/external-upstreams',{method:'POST',body:JSON.stringify({...entry,apiKey:value.trim()})});toast('上游 Key 已更新')}else if(action==='toggle'){await json('/admin/external-upstreams',{method:'POST',body:JSON.stringify({...entry,enabled:!entry.enabled})})}else if(action==='delete'){if(!confirm(`移除 ${entry.name} 及其模型？`))return;await json(`/admin/external-upstreams/${id}`,{method:'DELETE'});toast('上游已移除')}await loadExternal();await loadModels(true)}catch(error){notice(error.message,true)}}
     function renderSourcePool(){
       const groups=sourcePool.groups||[]
       const count=sourcePool.models.length+groups.reduce((sum,group)=>sum+group.models.length,0)
@@ -284,22 +391,69 @@
       $('source-pool-badge').textContent=configured?'已配置':'待配置'
       $('source-pool-detail').textContent=configured?`${groups.length+(sourcePool.models.length?1:0)} 个分组 · ${count} 个模型`:'添加模型后可用 pool/auto 调用'
       $('source-pool-strategy').value=sourcePool.strategy
+      const selections = Array.from(document.querySelectorAll('#source-pool-add-model, [data-group-select]'), el => [el.dataset.groupSelect, el.value])
       const candidates=modelsData.filter(model=>model.region!=='pool'&&!sourcePool.models.includes(model.id))
       $('source-pool-add-model').innerHTML='<option value="">选择上游模型</option>'+candidates.map(model=>`<option value="${escapeHtml(model.id)}">${escapeHtml(model.display_name||model.id)} · ${escapeHtml(model.id)}</option>`).join('')
       $('source-pool-targets').innerHTML='<div class="pool-region"><div class="pool-region-head"><strong>默认组</strong><span>'+sourcePool.models.length+' 个模型 · 保留原有配置</span></div>'+(sourcePool.models.length?sourcePool.models.map((id,index)=>{const model=modelsData.find(item=>item.id===id);return `<div class="pool-account"><div class="pool-account-main"><strong>${index+1}. ${escapeHtml(model?.display_name||id)}</strong><code>${escapeHtml(id)}</code></div><div class="pool-account-actions"><button class="btn" data-pool-move="up" data-index="${index}" ${index===0?'disabled':''}>上移</button><button class="btn" data-pool-move="down" data-index="${index}" ${index===sourcePool.models.length-1?'disabled':''}>下移</button><button class="btn danger" data-pool-remove="${index}">移除</button></div></div>`}).join(''):'<div class="pool-empty">暂无模型；可加入上方选中的上游。</div>')+'</div>'
       $('source-pool-groups').innerHTML=groups.map(group=>{const available=modelsData.filter(model=>model.region!=='pool'&&!group.models.includes(model.id));return `<section class="pool-region" data-group="${escapeHtml(group.id)}"><div class="pool-region-head"><strong>${escapeHtml(group.name)}组</strong><span class="pool-group-route"><code>pool/${escapeHtml(group.id)}</code><button class="btn" data-group-copy="${escapeHtml(group.id)}" type="button" aria-label="复制 pool/${escapeHtml(group.id)}">复制 ID</button><small>${group.models.length} 个模型 · 组内轮询</small></span></div><div class="pool-group-actions"><select aria-label="给 ${escapeHtml(group.name)}组添加模型" data-group-select="${escapeHtml(group.id)}"><option value="">选择上游模型</option>${available.map(model=>`<option value="${escapeHtml(model.id)}">${escapeHtml(model.display_name||model.id)} · ${escapeHtml(model.id)}</option>`).join('')}</select><button class="button" data-group-add="${escapeHtml(group.id)}" type="button">加入本组</button><button class="btn" data-group-rename="${escapeHtml(group.id)}" type="button">重命名</button><button class="btn danger" data-group-delete="${escapeHtml(group.id)}" type="button">删除组</button></div>${group.models.length?group.models.map((id,index)=>{const model=modelsData.find(item=>item.id===id);return `<div class="pool-account"><div class="pool-account-main"><strong>${index+1}. ${escapeHtml(model?.display_name||id)}</strong><code>${escapeHtml(id)}</code></div><div class="pool-account-actions"><button class="btn danger" data-group-remove="${escapeHtml(group.id)}" data-index="${index}" type="button">移除</button></div></div>`}).join(''):'<div class="pool-empty">尚未添加模型；空组不会出现在模型目录。</div>'}</section>`}).join('')
+      for (const [id,value] of selections) {
+        const select = id ? document.querySelector('[data-group-select="'+CSS.escape(id)+'"]') : $('source-pool-add-model')
+        if (select && value && Array.from(select.options).some(option=>option.value===value)) select.value=value
+      }
       $('source-pool-last').textContent=sourcePool.last?`上次路由：${sourcePool.last.model||'全部失败'} · 尝试 ${sourcePool.last.attempts} 个上游 · ${new Date(sourcePool.last.at).toLocaleTimeString('zh-CN')}`:'上次路由：暂无'
     }
-    async function loadSourcePool(){try{sourcePool=await json('/admin/source-pool');renderSourcePool();if(activeSource==='pool')renderModels()}catch(error){$('source-pool-detail').textContent=error.message}}
+    async function loadSourcePool(poll=false) {
+      try {
+        const data = await json('/admin/source-pool')
+        if (poll && (JSON.stringify(sourcePool) === JSON.stringify(data) || $('edit-dialog').open)) return
+        sourcePool = data
+        renderSourcePool()
+        if (modelsData.length && ['pool','favorites','all'].includes(activeSource)) renderModels()
+      } catch(error) { $('source-pool-detail').textContent=error.message }
+    }
     async function saveSourcePool(){try{await json('/admin/source-pool',{method:'POST',body:JSON.stringify({models:sourcePool.models,groups:sourcePool.groups,strategy:sourcePool.strategy})});await loadSourcePool();await loadModels(true)}catch(error){notice(error.message,true);await loadSourcePool()}}
     $('source-pool-strategy').onchange=e=>{sourcePool.strategy=e.target.value;saveSourcePool()}
     $('source-pool-add').onclick=()=>{const id=$('source-pool-add-model').value;if(!id)return;if(sourcePool.models.includes(id)){toast('该模型已在池中');return}sourcePool.models.push(id);saveSourcePool()}
     $('source-pool-targets').onclick=e=>{const move=e.target.closest('[data-pool-move]'),remove=e.target.closest('[data-pool-remove]');if(move){const index=Number(move.dataset.index),other=index+(move.dataset.poolMove==='up'?-1:1);if(other<0||other>=sourcePool.models.length)return;[sourcePool.models[index],sourcePool.models[other]]=[sourcePool.models[other],sourcePool.models[index]];saveSourcePool()}if(remove){sourcePool.models.splice(Number(remove.dataset.poolRemove),1);saveSourcePool()}}
     $('source-pool-group-form').onsubmit=e=>{e.preventDefault();const nameInput=$('source-pool-group-name'),idInput=$('source-pool-group-id'),name=nameInput.value.trim(),id=idInput.value.trim().toLowerCase();if(!name)return;if(sourcePool.groups.length>=8){notice('最多添加 8 个自定义分组。',true);return}if(!/^[a-z][a-z0-9-]{1,31}$/.test(id)||id==='auto'){notice('调用 ID 需以小写字母开头，共 2–32 位；auto 已保留。',true);idInput.focus();return}if(sourcePool.groups.some(group=>group.id===id)){notice(`pool/${id} 已存在，请换一个调用 ID。`,true);idInput.focus();return}sourcePool.groups.push({id,name,models:[]});nameInput.value='';idInput.value='';saveSourcePool()}
-    $('source-pool-groups').onclick=e=>{const button=e.target.closest('[data-group-add],[data-group-rename],[data-group-delete],[data-group-remove],[data-group-copy]');if(!button)return;const id=button.dataset.groupAdd||button.dataset.groupRename||button.dataset.groupDelete||button.dataset.groupRemove||button.dataset.groupCopy,group=sourcePool.groups.find(item=>item.id===id);if(!group)return;if(button.dataset.groupCopy){copyText(`pool/${id}`,'分组模型 ID 已复制');return}if(button.dataset.groupAdd){const modelId=$('source-pool-groups').querySelector(`[data-group-select="${id}"]`).value;if(!modelId)return;if(group.models.length>=12){notice('每组最多 12 个模型。',true);return}group.models.push(modelId)}else if(button.dataset.groupRename){const name=prompt('分组名称',group.name);if(name===null)return;group.name=name.trim();if(!group.name)return}else if(button.dataset.groupDelete){if(!confirm(`删除 ${group.name}组及其模型列表？`))return;sourcePool.groups=sourcePool.groups.filter(item=>item.id!==id)}else if(button.dataset.groupRemove){group.models.splice(Number(button.dataset.index),1)}saveSourcePool()}
+    $('source-pool-groups').onclick=async e=>{const button=e.target.closest('[data-group-add],[data-group-rename],[data-group-delete],[data-group-remove],[data-group-copy]');if(!button)return;const id=button.dataset.groupAdd||button.dataset.groupRename||button.dataset.groupDelete||button.dataset.groupRemove||button.dataset.groupCopy,group=sourcePool.groups.find(item=>item.id===id);if(!group)return;if(button.dataset.groupCopy){copyText(`pool/${id}`,'分组模型 ID 已复制');return}if(button.dataset.groupAdd){const modelId=$('source-pool-groups').querySelector(`[data-group-select="${id}"]`).value;if(!modelId)return;if(group.models.length>=12){notice('每组最多 12 个模型。',true);return}group.models.push(modelId)}else if(button.dataset.groupRename){const name=await editValue('分组名称',group.name);if(!name?.trim())return;group.name=name.trim()}else if(button.dataset.groupDelete){if(!confirm(`删除 ${group.name}组及其模型列表？`))return;sourcePool.groups=sourcePool.groups.filter(item=>item.id!==id)}else if(button.dataset.groupRemove){group.models.splice(Number(button.dataset.index),1)}saveSourcePool()}
     const runningTests=new Map(),testResults=new Map()
     function groupOf(model){return model.region==='cn'||model.region==='global'?'workbuddy':model.region}
-    function sourceModels(source){return modelsData.filter(model=>groupOf(model)===source)}
+    function sourceModels(source) {
+      if (source === 'all') return modelsData
+      if (source === 'favorites') return modelsData.filter(model=>favorites.has(model.id))
+      return modelsData.filter(model=>groupOf(model)===source)
+    }
+    function switchSource(source) {
+      activeSource = source
+      selectedVendor = 'all'
+      modelPage = 1
+      renderSources()
+      renderModels()
+    }
+    for (const link of document.querySelectorAll('[data-catalog]')) {
+      link.onclick = () => {
+        $('model-search').value = ''
+        switchSource(link.dataset.catalog)
+      }
+    }
+    function findModel() {
+      const focusSearch = () => {
+        switchSource('all')
+        $('model-search').focus()
+        $('model-search').select()
+      }
+      if (location.hash === '#models') return focusSearch()
+      addEventListener('hashchange', focusSearch, {once:true})
+      location.hash = '#models'
+    }
+    $('find-model').onclick = findModel
+    addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+        event.preventDefault()
+        findModel()
+      }
+    })
     const vendorIcons={'自动路由':'routing.svg','DeepSeek':'deepseek-color.svg','OpenAI':'openai.svg','Anthropic':'anthropic.svg','Google':'google-color.svg','xAI':'xai.svg','智谱 AI':'zhipu-color.svg','月之暗面':'kimi-color.svg','MiniMax':'minimax-color.svg','小米':'xiaomimimo.svg','阶跃星辰':'stepfun-color.svg','NVIDIA':'nvidia-color.svg','Meta':'meta-color.svg','阿里巴巴':'qwen-color.svg','百度':'baidu-color.svg','Liquid AI':'liquid.svg','Particle AI':'particle-ai.png','Recursive AI':'recursive-ai.png','Reflection AI':'reflection-color.svg','IBM':'ibm.svg','Mistral AI':'mistral-color.svg'}
     function vendorIcon(vendor){const icon=vendorIcons[vendor]||'generic.svg';return '<span class="vendor-icon" aria-hidden="true"><img src="/vendor-icons/'+icon+'" alt=""></span>'}
     function vendorOf(model){
@@ -338,16 +492,33 @@
       return '未标明厂商'
     }
     function vendorOrder(a,b){if(a==='自动路由')return -1;if(b==='自动路由')return 1;if(a==='未标明厂商')return 1;if(b==='未标明厂商')return -1;return a.localeCompare(b,'zh-CN')}
-    function renderSources(){
-      $('model-sources').innerHTML=modelSources.map(source=>{
-        const count=sourceModels(source.id).length,active=activeSource===source.id
-        return '<button type="button" class="source-card source-'+source.id+(active?' active':'')+'" role="tab" aria-selected="'+active+'" aria-controls="models-list" data-source="'+source.id+'"><span class="source-card-top"><span class="source-mark" aria-hidden="true">'+source.mark+'</span><span class="source-index">'+source.number+' / '+String(modelSources.length).padStart(2,'0')+'</span></span><span class="source-card-bottom"><span class="source-card-name"><strong>'+source.name+'</strong><small>'+source.detail+'</small></span><span class="source-total">'+count+'<i>模型</i></span></span></button>'
+    function renderSources() {
+      $('favorite-count').textContent = sourceModels('favorites').length
+      $('model-sources').innerHTML = modelSources.map(source => {
+        const active = activeSource === source.id
+        return `<button class="source-card ${active?'active':''}" role="tab" aria-selected="${active}" aria-controls="models-list" data-source="${source.id}">${source.name}<span class="source-total">${sourceModels(source.id).length}</span></button>`
       }).join('')
-      $('model-sources').querySelectorAll('[data-source]').forEach(button=>button.onclick=()=>{
-        activeSource=button.dataset.source;selectedVendor='all';sourceTouched=true;modelPage=1;$('model-search').value=''
-        renderSources();renderModels();renderSourcePool()
-      })
     }
+    $('model-sources').onclick = event => {
+      const button = event.target.closest('[data-source]')
+      if (!button) return
+      switchSource(button.dataset.source)
+      $('model-sources').querySelector('.active').focus({preventScroll:true})
+    }
+    $('models-list').addEventListener('click', event => {
+      const button = event.target.closest('[data-favorite]')
+      if (!button) return
+      const id = button.dataset.favorite
+      if (favorites.has(id)) favorites.delete(id)
+      else favorites.add(id)
+      try { localStorage.setItem(favoritesKey, JSON.stringify([...favorites])) }
+      catch { toast('无法保存收藏，仅当前窗口有效') }
+      renderSources()
+      renderModels()
+      const buttons = [...$('models-list').querySelectorAll('[data-favorite]')]
+      const target = buttons.find(el=>el.dataset.favorite===id) || buttons[0] || $('model-search')
+      target.focus({preventScroll:true})
+    })
     function testView(modelId){
       const result=testResults.get(modelId)
       if(!result)return {text:'未测试',kind:'idle'}
@@ -355,18 +526,21 @@
       if(result.state==='ok')return {text:'可用 · '+result.latencyMs+' ms'+(result.reply?' · '+result.reply:''),kind:'ok'}
       return {text:'不可用 · '+(result.message||'上游未返回结果'),kind:'error'}
     }
-    function modelCard(model,index){
-      const id=escapeHtml(model.id),name=escapeHtml(modelNameWithMultiplier(model))
+    function modelCard(model){
+      const id=escapeHtml(model.id),name=escapeHtml(model.display_name||model.id)
+      const sourceName = modelSources.find(item=>item.id===groupOf(model))?.name || model.region
+      const saved = favorites.has(model.id)
       const rate=model.credit_multiplier===null||model.credit_multiplier===undefined?'未提供':'x'+Number(model.credit_multiplier).toFixed(2)
       const input=model.max_input?Number(model.max_input).toLocaleString('zh-CN'):'未提供'
       const status=testView(model.id)
       return '<article class="model-row" data-model-id="'+id+'">'+
+        `<div class="model-origin">${escapeHtml(sourceName)}<button type="button" data-favorite="${id}" aria-label="收藏 ${id}" title="${saved?'取消收藏':'收藏模型'}" aria-pressed="${saved}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.85 5.8 6.4.93-4.63 4.5 1.1 6.37L12 17.6l-5.72 3 1.1-6.37-4.63-4.5 6.4-.93Z"/></svg></button></div>`+
         '<div class="model-name"><strong title="'+name+'">'+name+'</strong>'+
         '<div class="model-code"><code title="'+id+'">'+id+'</code><button type="button" class="copy-model" data-copy-model="'+id+'" title="复制模型 ID" aria-label="复制模型 ID '+id+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></div></div>'+
         '<span class="model-metric" title="积分倍率">'+rate+'</span>'+
         '<span class="model-metric" title="输入上限">'+input+'</span>'+
         '<span class="model-status is-'+status.kind+'" data-status>'+escapeHtml(status.text)+'</span>'+
-        '<button type="button" class="btn" data-test-model="'+id+'" '+(batchRunning||runningTests.has(model.id)?'disabled':'')+'>测试</button></article>'
+        '<button type="button" class="btn" data-test-model="'+id+'" '+(batchRunning||runningTests.has(model.id)?'disabled':'')+'>测试</button>'+poolMemberList(model)+'</article>'
     }
     function poolMemberList(model){
       if(model.region!=='pool')return ''
@@ -401,10 +575,10 @@
       pager.hidden=pageCount<=1
       pager.innerHTML=pageCount>1?`<button type="button" class="button" data-page="prev" ${modelPage===1?'disabled':''}>上一页</button><span>第 ${modelPage} / ${pageCount} 页 · 每页 ${pageSize} 个模型</span><button type="button" class="button" data-page="next" ${modelPage===pageCount?'disabled':''}>下一页</button>`:''
       const host=$('models-list')
-      if(!visible.length){host.innerHTML='<div class="model-empty"><strong>'+(query?'没有匹配的模型':'该来源暂无模型')+'</strong><span>'+(query?'换个名称、模型 ID 或厂商试试。':'刷新目录，或检查对应上游的连接状态。')+'</span></div>';return}
+      if(!visible.length){host.innerHTML='<div class="model-empty"><strong>'+(query?'没有匹配的模型':activeSource==='favorites'?'暂无可显示的收藏':'该来源暂无模型')+'</strong><span>'+(query?'换个名称、模型 ID 或厂商试试。':activeSource==='favorites'?'在全部来源中点击模型右上角的星标。':'刷新目录，或检查对应上游的连接状态。')+'</span></div>';return}
       const groups=new Map()
       for(const model of pageModels){const vendor=vendorOf(model);if(!groups.has(vendor))groups.set(vendor,[]);groups.get(vendor).push(model)}
-      host.innerHTML=[...groups.keys()].sort(vendorOrder).map(vendor=>'<section class="vendor-section" aria-label="'+escapeHtml(vendor)+' 模型"><div class="vendor-heading">'+vendorIcon(vendor)+'<h3>'+escapeHtml(vendor)+'</h3><span>'+groups.get(vendor).length+' 个模型</span></div><div class="model-table-head"><span>模型名称 / ID</span><span>倍率</span><span>输入上限</span><span>状态</span><span>操作</span></div><div class="model-grid">'+groups.get(vendor).map(model=>modelCard(model)+poolMemberList(model)).join('')+'</div></section>').join('')
+      host.innerHTML=[...groups.keys()].sort(vendorOrder).map(vendor=>'<section class="vendor-section" aria-label="'+escapeHtml(vendor)+' 模型"><div class="vendor-heading">'+vendorIcon(vendor)+'<h3>'+escapeHtml(vendor)+'</h3><span>'+groups.get(vendor).length+' 个模型</span></div><div class="model-table-head"><span>模型名称 / ID</span><span>倍率</span><span>输入上限</span><span>状态</span><span>操作</span></div><div class="model-grid">'+groups.get(vendor).map(model=>modelCard(model)).join('')+'</div></section>').join('')
       host.querySelectorAll('[data-copy-model]').forEach(button=>button.onclick=()=>copyText(button.dataset.copyModel,'模型 ID 已复制'))
       host.querySelectorAll('[data-test-model]').forEach(button=>button.onclick=()=>testModel(button.dataset.testModel))
     }
@@ -433,6 +607,9 @@
     async function loadModels(refresh=false){
       if(batchRunning)return
       const version=++modelLoadVersion
+      loadingModels=true
+      $('test-all').disabled=true
+      $('refresh-models').disabled=true
       $('test-progress').textContent='正在读取上游目录…'
       try{
         const result=await json(refresh?'/admin/models?refresh=1':'/admin/models')
@@ -440,44 +617,55 @@
         modelsData=Array.isArray(result.data)?result.data:[]
         $('dashboard-model-count').textContent=String(modelsData.length)
         renderSourcePool()
-        if(!sourceTouched&&!sourceModels(activeSource).length){
-          activeSource=modelSources.find(item=>sourceModels(item.id).length)?.id||'workbuddy'
-        }
         renderSources();renderModels()
         $('test-all').disabled=!modelsData.length
         $('test-progress').textContent='目录已更新 · 共 '+modelsData.length+' 个模型'
       }catch(error){
         if(version!==modelLoadVersion)return
-        $('models-list').textContent=error.message
-        $('test-progress').textContent='读取目录失败'
-        $('test-all').disabled=true
+        if (!modelsData.length) $('models-list').textContent=error.message
+        $('test-progress').textContent=modelsData.length?'刷新失败，保留上次目录':'读取目录失败'
+      } finally {
+        if(version===modelLoadVersion){
+          loadingModels=false
+          $('refresh-models').disabled=false
+          $('test-all').disabled=!modelsData.length
+        }
       }
     }
     async function testAllModels(){
-      if(batchRunning||!modelsData.length)return
+      if(batchRunning){
+        stopBatch=true
+        $('test-all').disabled=true
+        $('test-all').textContent='等待当前请求结束'
+        return
+      }
+      if(loadingModels||!modelsData.length)return
+      if(!confirm('将测试全部来源的 '+modelsData.length+' 个模型，包括筛选范围外的模型。请求可能消耗上游额度，继续吗？'))return
+      stopBatch=false
+      $('test-all').textContent='停止测试'
       const models=[...modelsData]
-      batchRunning=true;$('test-all').disabled=true;$('refresh-models').disabled=true;renderModels()
+      batchRunning=true;$('refresh-models').disabled=true;renderModels()
       let next=0,done=0,available=0
       const progress=$('test-progress')
       progress.textContent='正在测试 0 / '+models.length
       try{
         await Promise.all(Array.from({length:Math.min(2,models.length)},async()=>{
-          while(next<models.length){
+          while(!stopBatch&&next<models.length){
             const model=models[next++]
             if(await testModel(model.id))available++
             done++
             progress.textContent='正在测试 '+done+' / '+models.length+' · 可用 '+available+' · 不可用 '+(done-available)
           }
         }))
-        progress.textContent='测试完成：'+available+' 个可用，'+(models.length-available)+' 个不可用'
-      }finally{batchRunning=false;$('test-all').disabled=false;$('refresh-models').disabled=false;renderModels()}
+        progress.textContent=`${done<models.length?'已停止':'测试完成'} · ${available} 个可用，${done-available} 个不可用，${models.length-done} 个未测`
+      }finally{batchRunning=false;$('test-all').textContent='测试全部';$('test-all').disabled=false;$('refresh-models').disabled=false;renderModels()}
     }
     $('models-pagination').onclick=e=>{const button=e.target.closest('[data-page]');if(!button)return;modelPage+=button.dataset.page==='next'?1:-1;renderModels();$('active-source-title').scrollIntoView({block:'start'})}
     $('model-search').oninput=()=>{modelPage=1;renderModels()}
     $('vendor-filter').onchange=e=>{selectedVendor=e.target.value;modelPage=1;renderModels()}
     $('workbuddy-regions').querySelectorAll('[data-region]').forEach(button=>button.onclick=()=>{selectedRegion=button.dataset.region;modelPage=1;renderModels()})
     $('test-all').onclick=testAllModels
-    $('refresh-models').onclick=()=>{loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadExternal();loadWorkbuddyPool();loadSourcePool();loadWorkbuddyCredits(true);loadModels(true)}
+    $('refresh-models').onclick=()=>{loadHealth();loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadExternal();loadWorkbuddyPool();loadSourcePool();loadWorkbuddyCredits(true);loadModels(true)}
     function syncNav(){const views=['overview','sources','pool','models','keys','updates','guide','settings'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型目录',keys:'API Key',updates:'更新',guide:'操作指引',settings:'界面设置'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0)}
     addEventListener('hashchange',syncNav);syncNav()
     let updatePromptTimer
@@ -485,9 +673,39 @@
     function showUpdatePrompt(version){$('update-prompt-version').textContent=`PrivateServe ${version}`;$('update-prompt').hidden=false;clearTimeout(updatePromptTimer);updatePromptTimer=setTimeout(hideUpdatePrompt,5000)}
     $('dismiss-update').onclick=hideUpdatePrompt
     $('later-update').onclick=hideUpdatePrompt
-    function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新';if(value.status==='available')showUpdatePrompt(value.version);else if(value.status!=='checking')hideUpdatePrompt()}
-    if(window.desktop){window.desktop.version().then(v=>$('version').textContent=`当前版本 ${v}`);window.desktop.onUpdate(updateState);window.desktop.currentUpdate().then(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate();$('start-update').onclick=async()=>{hideUpdatePrompt();location.hash='#updates';$('start-update').disabled=true;try{updateState(await window.desktop.downloadUpdate())}finally{$('start-update').disabled=false}}}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
-    loadKeys().catch(e=>notice(e.message,true));loadHealth();loadWorkbuddyPool();loadSourcePool();loadExternal().then(()=>$('external-preset').onchange());setInterval(()=>{if(!document.hidden){loadWorkbuddyPool();loadSourcePool()}},15000);loadWorkbuddyCredits();loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadModels()
+    function updateState(value) {
+      const downloading = value.status === 'downloading'
+      const percent = Math.min(100, Math.max(0, value.percent || 0))
+      $('check-update').disabled = downloading || ['checking','downloaded'].includes(value.status)
+      $('download-update').hidden = value.status !== 'available'
+      $('install-update').hidden = value.status !== 'downloaded'
+      $('download-info').hidden = !downloading
+      if (downloading) {
+        const mb = bytes => (bytes / 1048576).toFixed(1) + ' MB'
+        const {total,transferred,speed} = value
+        const details = []
+        if (total > 0) {
+          $('download-progress').value = percent
+          details.push(`${mb(transferred)} / ${mb(total)}`)
+        } else $('download-progress').removeAttribute('value')
+        if (speed > 0) {
+          details.push(speed < 1048576 ? Math.round(speed / 1024)+' KB/s' : mb(speed)+'/s')
+          if (total > transferred) details.push(`预计还需 ${Math.ceil((total-transferred)/speed)} 秒`)
+        }
+        $('download-details').textContent = details.join('  ·  ')
+      }
+      const words = {
+        checking:'正在检查更新…', available:`发现新版本 ${value.version}`, latest:'已是最新版本',
+        downloading:value.total ? `正在下载 ${Math.floor(percent)}%` : '正在准备下载…',
+        downloaded:`版本 ${value.version} 已下载，可以重启安装`, development:'开发环境不检查更新',
+        error:`更新失败，请重新检查或手动下载。${value.message || ''}`
+      }
+      $('update-state').textContent = words[value.status] || '等待检查更新'
+      if (value.status==='available' && location.hash!=='#updates') showUpdatePrompt(value.version)
+      else hideUpdatePrompt()
+    }
+    if(window.desktop){window.desktop.version().then(v=>{$('version').textContent=`当前版本 ${v}`;$('app-version').textContent=`PrivateServe  v${v}`});window.desktop.onUpdate(updateState);window.desktop.currentUpdate().then(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate();$('start-update').onclick=async()=>{hideUpdatePrompt();location.hash='#updates';$('start-update').disabled=true;try{updateState(await window.desktop.downloadUpdate())}finally{$('start-update').disabled=false}}}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
+    loadKeys().catch(e=>notice(e.message,true));loadHealth();loadWorkbuddyPool();loadSourcePool();loadExternal().then(()=>$('external-preset').onchange());setInterval(()=>{if(!document.hidden){loadHealth();if(!$('edit-dialog').open){loadWorkbuddyPool();loadSourcePool(true)}}},15000);loadWorkbuddyCredits();loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadModels()
   </script>
 </body>
 </html>

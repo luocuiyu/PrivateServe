@@ -92,12 +92,17 @@ function createWindow() {
 
 let updateState = { status: 'idle' }
 let checkPromise
+let downloadPromise
 function emitUpdate(state) {
   updateState = state
-  window?.webContents.send('update-status', state)
+  if (!window || window.isDestroyed()) return
+  const fraction = state.total ? Math.max(0, Math.min(1, state.percent / 100)) : 2
+  window.setProgressBar(state.status === 'downloading' ? fraction : -1)
+  window.webContents.send('update-status', state)
 }
 function checkForUpdates() {
   if (!app.isPackaged) return Promise.resolve({ status: 'development' })
+  if (downloadPromise || updateState.status === 'downloaded') return Promise.resolve(updateState)
   if (checkPromise) return checkPromise
   checkPromise = autoUpdater.checkForUpdates()
     .then(() => updateState)
@@ -115,8 +120,20 @@ autoUpdater.on('error', error => emitUpdate({ status: 'error', message: error.me
 
 ipcMain.handle('update:check', checkForUpdates)
 ipcMain.handle('update:state', () => updateState)
-ipcMain.handle('update:download', async () => { try { await autoUpdater.downloadUpdate(); return updateState } catch (error) { return { status: 'error', message: error.message } } })
-ipcMain.handle('update:install', () => { autoUpdater.quitAndInstall() })
+ipcMain.handle('update:download', () => {
+  if (downloadPromise) return downloadPromise
+  if (updateState.status !== 'available') return updateState
+  emitUpdate({ status: 'downloading' })
+  downloadPromise = Promise.resolve()
+    .then(() => autoUpdater.downloadUpdate())
+    .catch(error => emitUpdate({ status: 'error', message: error.message }))
+    .finally(() => { downloadPromise = undefined })
+    .then(() => updateState)
+  return downloadPromise
+})
+ipcMain.handle('update:install', () => {
+  if (updateState.status === 'downloaded') autoUpdater.quitAndInstall()
+})
 ipcMain.handle('app:version', () => app.getVersion())
 
 if (!app.requestSingleInstanceLock()) app.quit()
