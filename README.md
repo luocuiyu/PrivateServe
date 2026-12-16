@@ -40,7 +40,7 @@ Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 使用 QuWork �
 
 ## 夸克 KBot
 
-“来源与账号”的“连接概况”提供“连接夸克 KBot”按钮。已安装夸克的电脑会打开 KBot 登录页；在夸克浏览器里完成登录后点击“刷新目录”，即可使用 `kbot/` 开头的 7 个聊天模型。软件会显示当前账号的可用额度、5 小时及 7 天剩余额度。未安装夸克时，界面提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克；仅有普通浏览器 Cookie 不能完成调用。
+在「来源与账号 → 夸克 KBot 账号」点击「连接夸克 KBot」，在夸克浏览器完成登录后点击「刷新额度」。账号页分别显示当前可用额度、5 小时和 7 天剩余额度，以及各自的额度上限。未提供的数值用「—」表示。点击「查看模型」可进入已筛选的 `kbot/` 模型目录。连接概况保留账号状态与管理入口。未安装夸克时，账号页提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克。
 
 KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流式与非流式均可用。KBot 接入基于 [magpie-quark-kbot](https://github.com/Johorion/magpie-quark-kbot) 的 MIT 许可代码，许可文件位于 `kbot-adapter/LICENSE`。KBot 的接口和签名方式是非公开协议，可能随夸克更新变化。
 

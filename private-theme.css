@@ -149,14 +149,15 @@ select:focus, input:focus { border-color: #d780a8; }
 .pool-next { background: var(--ok-soft); color: var(--ok); }
 .workbuddy-block > .kbot-usage { margin-bottom: 16px; }
 .workbuddy-block > .pool-panel { margin-bottom: 16px; }
-#quwork-block .block-note { line-height: 1.65; margin: 8px 0; white-space: normal; }
-#quwork-block .source-actions { flex-wrap: wrap; }
+.account-panel .block-note { line-height: 1.65; margin: 8px 0; white-space: normal; }
+.account-panel .source-actions { flex-wrap: wrap; }
 #quwork-token { flex: 1 1 220px; min-width: 0; }
-.quwork-balance:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(126px,1fr)); gap: 10px; margin: 18px 0 10px; }
-.quwork-balance > div { background: #fff8fb; border: 1px solid #f0dfe7; border-radius: 12px; padding: 14px; }
-.quwork-balance span { font-size: 12px; color: var(--ink-2); }
-.quwork-balance strong { display: block; margin-top: 6px; font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.quwork-balance > div:first-child strong { color: var(--accent-ink); }
+.account-balance:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(126px,1fr)); gap: 10px; margin: 18px 0 10px; }
+.account-balance > div { background: #fff8fb; border: 1px solid #f0dfe7; border-radius: 12px; padding: 14px; }
+.account-balance span { font-size: 12px; color: var(--ink-2); }
+.account-balance strong { display: block; margin-top: 6px; font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account-balance > div:first-child strong { color: var(--accent-ink); }
+.account-balance small { display: block; margin-top: 4px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .external-form { margin: 18px 0 20px; }
 .external-form label { color: var(--ink-2); }
 .route-panel { max-width: none; margin-top: 0; }

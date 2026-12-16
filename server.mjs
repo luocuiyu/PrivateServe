@@ -2203,8 +2203,12 @@ const server = http.createServer((req, res) => {
     }
     if (route === '/admin/kbot/status' && req.method === 'GET') {
       readKbotAccount().then(async account => {
-        const [models, usage] = await Promise.all([listKbotModels(account), readKbotUsage(account)])
-        writeJson(res, 200, { available: true, name: account.nickname, models: models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length, usage: { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week } })
+        const [models, usage] = await Promise.all([listKbotModels(account), readKbotUsage(account).catch(() => null)])
+        writeJson(res, 200, {
+          available: true, name: account.nickname,
+          models: models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length,
+          usage: usage && { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week }
+        })
       }).catch(error => writeJson(res, 200, { available: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }))
       return
     }
