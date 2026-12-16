@@ -79,7 +79,7 @@ async function startServer() {
     cwd: path.dirname(script),
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     windowsHide: true,
-    stdio: 'ignore'
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc']
   })
   serverProcess.on('error', error => { spawnError = error })
   ownsServer = true
@@ -90,6 +90,13 @@ async function startServer() {
   }
   throw new Error('本机 API 服务未能启动。请检查 8780 端口是否被占用。')
 }
+
+ipcMain.handle('quwork:login', event => {
+  if (!window || event.senderFrame !== window.webContents.mainFrame || new URL(event.senderFrame.url).origin !== new URL(url).origin) {
+    throw Error('仅限本机管理页面登录。')
+  }
+  return require('./quwork-login.cjs').login(window, serverProcess)
+})
 
 function createWindow() {
   window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', autoHideMenuBar: true, icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })

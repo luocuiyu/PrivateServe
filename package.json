@@ -1,6 +1,6 @@
 {
   "name": "private-serve",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -26,6 +26,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "quwork-login.cjs",
       "cc-switch.cjs",
       "embedded/host.cjs",
       "tray.png",
@@ -55,6 +56,7 @@
         "filter": [
           "server.mjs",
           "amd-adapter.mjs",
+          "quwork-adapter/**",
           "workbuddy-pool.mjs",
           "source-pool.mjs",
           "external-upstreams.mjs",

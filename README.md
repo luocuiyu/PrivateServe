@@ -4,6 +4,21 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
+## v0.10.0
+
+### QuWork
+
+在「来源与账号 → QuWork 账号」连接一个账号。桌面版点击「网页登录」，在独立的 QuWork 窗口按页面提示登录，点击窗口菜单「完成授权」（Ctrl+Enter）并确认保存。该窗口只使用本次登录会话，不读取其他浏览器或已安装的 QuWork 客户端。若已单独启动网关，请使用手动输入模型令牌的方式连接。登录页面和接口可能随上游更新而变化。
+
+也可在桌面版或网页版手动输入自己的 QuWork 模型令牌。保存时先请求模型目录，成功后替换原账号。目录可读取不代表每个模型都有调用权限，请在「模型目录 → QuWork」单独测试。模型测试和正常调用都可能消耗积分。网页登录额外支持查询总积分、永久积分、限时积分和订阅余额。积分查询登录态失效时可重新登录，不会清除仍有效的模型令牌。
+
+Windows 使用当前用户的 DPAPI 加密保存到 `%USERPROFILE%\.local-model-gateway\quwork.dpapi`，其他系统只保留在网关内存中。移除账号后清除本机凭据和目录缓存。CLI 和 CC Switch 使用 PrivateServe 的本机 API Key。
+
+- 模型 ID 使用 `quwork/<上游模型 ID>`。目录仅展示对话模型，缺失的上下文和倍率显示「未提供」。
+- 单模型支持 `POST /v1/chat/completions`、`POST /v1/messages` 和 `POST /v1/responses`，直接转发 JSON 和 SSE。工具、思考和图片输入能力取决于具体模型。
+- QuWork 模型可加入现有 Chat Completions 和 Messages 模型池。Responses 目前请直接指定 QuWork 模型，暂不支持通过模型池调用或按响应 ID 读取历史。
+- CC Switch 导入 QuWork 到 Codex 时使用 OpenAI Responses，导入 Claude Code 时使用 Anthropic Messages。
+
 ## v0.9.0
 
 - 主页保留樱粉色角色横幅。总览显示网关运行时长、来源状态和模型数量，可直接复制 OpenAI 与 Anthropic 接入地址。窗口可见时每 15 秒检查一次本机服务。
@@ -17,7 +32,7 @@ Windows x64 版从 [CC Switch v4.0.56 源码](https://github.com/farion1231/cc-s
 
 在模型目录点击“接入 CC Switch”，选择客户端并核对地址，点击“生成专用密钥并导入”。应用会通过本机命名管道传入新的网关密钥，原始上游密钥不参与导入。在内嵌管理器中核对并确认，可选择立即切换。若取消，请从“API 密钥”撤销对应的新密钥。每次导入都会创建新的配置。
 
-Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 与 Grok Build 通过 CC Switch 的本地路由转换为 Chat Completions，Claude Desktop 也需要本地路由映射模型。其余快捷入口使用 OpenAI Chat Completions。Gemini CLI 要求原生 Gemini 接口，可在管理器中另行配置供应商。网页版不加载原生管理器。
+Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 使用 QuWork 时直连 Responses，其他来源的 Codex 与 Grok Build 通过 CC Switch 的本地路由转换为 Chat Completions，Claude Desktop 也需要本地路由映射模型。其余快捷入口使用 OpenAI Chat Completions。Gemini CLI 要求原生 Gemini 接口，可在管理器中另行配置供应商。网页版不加载原生管理器。
 
 ### 构建内嵌组件
 
@@ -86,7 +101,7 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 ## 多来源模型池
 
-借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在“模型池”页提供独立的多来源模型池。原有已选模型保留在“默认组”，最多 12 个；可另建最多 8 个自定义分组，每组最多 12 个模型。创建分组时自行指定调用 ID 后缀，例如填写 `coding` 就得到 `pool/coding`；分组卡片可一键复制。添加至少一个上游模型后，便可把这个 ID 直接填入 CLI 的模型栏。调用 ID 创建后固定，重命名仅改变显示名称。已接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 和扩展上游模型都可加入。自定义组内每次请求轮换起始模型，失败时尝试组内下一个；可用 `pool/<分组 ID>` 单独调用。`pool/auto` 覆盖默认组及所有自定义组，可选“默认组优先”或“分组轮换”，并在组内轮询、失败时继续尝试其他模型。模型目录会在各分组下显示其成员。CLI 沿用本机 API Key；流式响应开始后不能中途换源。
+借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在“模型池”页提供独立的多来源模型池。原有已选模型保留在“默认组”，最多 12 个；可另建最多 8 个自定义分组，每组最多 12 个模型。创建分组时自行指定调用 ID 后缀，例如填写 `coding` 就得到 `pool/coding`；分组卡片可一键复制。添加至少一个上游模型后，便可把这个 ID 直接填入 CLI 的模型栏。调用 ID 创建后固定，重命名仅改变显示名称。已接入的 WorkBuddy、QuWork、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 和扩展上游模型都可加入。自定义组内每次请求轮换起始模型，失败时尝试组内下一个；可用 `pool/<分组 ID>` 单独调用。`pool/auto` 覆盖默认组及所有自定义组，可选“默认组优先”或“分组轮换”，并在组内轮询、失败时继续尝试其他模型。模型目录会在各分组下显示其成员。CLI 沿用本机 API Key；流式响应开始后不能中途换源。
 
 此功能由本软件独立实现，不安装或运行 DSH 插件。XD Pool 仓库中的 77 家供应商目录并不表示这些模型都能免费调用；其中多数需要各自的 Key，有些还需要付费。当前模型池只使用本软件实际接入、且由用户加入的模型。配置保存在 `%USERPROFILE%\.local-model-gateway\source-pool.json`。
 

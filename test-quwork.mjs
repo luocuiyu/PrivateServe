@@ -1,0 +1,149 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import http from 'node:http'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
+import { createQuwork, normalizeModels } from './quwork-adapter/index.mjs'
+import { createVault } from './quwork-adapter/vault.mjs'
+import cc from './cc-switch.cjs'
+
+const model = 'quwork/example/chat'
+const session = { llmToken: 'model-token', accessToken: 'account-token' }
+
+test('QuWork keeps chat IDs and unknown prices, skips duplicates and non-chat models', () => {
+  const list = normalizeModels([{ id: 'example/chat' }, { id: 'example/chat', ability_tags: ['vision'] },
+    { id: 'picture', ability_tags: ['image'] }, { id: 'text-embedding-3' }, { id: 'bad id' }])
+  assert.equal(list.length, 1)
+  assert.equal(list[0].id, model)
+  assert.equal(list[0].images, true)
+  assert.equal(list[0].credit_multiplier, null)
+  assert.equal(cc.provider('codex', model).apiFormat, 'openai_responses')
+  assert.equal(cc.provider('claude', model).apiFormat, 'anthropic')
+  assert.equal(cc.provider('opencode', model).apiFormat, 'openai_chat')
+})
+
+test('QuWork isolates credit and inference tokens and retains the previous account on failure', async () => {
+  let saved, fail = false
+  const vault = { load: async () => null, save: async value => { saved = value }, clear: async () => { saved = null } }
+  const client = createQuwork('', async (url, options) => {
+    assert.equal(options.redirect, 'error')
+    if (url.endsWith('/user/self')) {
+      assert.equal(options.headers.Authorization, 'Bearer account-token')
+      if (fail) return new Response('account-token', { status: 401 })
+      return Response.json({ data: { points_entitlement: {
+        total_points: '18.25', permanent_points: '10', limited_points: '0', active_subscription: { remaining_points: '8.25' }
+      } } })
+    }
+    if (options.headers.Authorization !== 'Bearer model-token') return new Response('sensitive', { status: 403 })
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'example/chat' }] })
+    return Response.json({ choices: [{ message: { content: 'OK' } }] })
+  }, vault)
+  await client.connect(session)
+  assert.deepEqual(await client.credits(), { total: 18.25, permanent: 10, limited: 0, subscription: 8.25 })
+  await assert.rejects(client.connect({ llmToken: 'bad-token' }), { status: 403 })
+  assert.deepEqual(saved, session)
+  fail = true
+  await assert.rejects(client.credits(), { status: 401 })
+  assert.equal((await client.test(model)).reply, 'OK')
+  assert.doesNotMatch(JSON.stringify(await client.status()), /account-token|model-token/)
+  await client.remove()
+  assert.deepEqual(await client.catalog(), [])
+  await assert.rejects(client.test(model), { status: 401 })
+})
+
+test('Windows credential storage survives restart without writing a plain token', { skip: process.platform !== 'win32' }, async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'quwork-vault-'))
+  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  await createVault(dir).save(session)
+  const bytes = await fs.readFile(path.join(dir, 'quwork.dpapi'))
+  assert.equal(bytes.includes(session.llmToken), false)
+  assert.equal(bytes.includes(session.accessToken), false)
+  assert.deepEqual(await createVault(dir).load(), session)
+  await createVault(dir).clear()
+  assert.equal(await createVault(dir).load(), null)
+})
+
+// Inject the mock only in the test process. Production endpoints stay fixed.
+function mockUpstream () {
+  const local = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('http://127.0.0.1:')) return local(url, options)
+    if (!String(url).startsWith('https://llm.quwork.cn/v1/')) throw Error('offline')
+    if (options.headers.Authorization !== 'Bearer model-token') return new Response('bad token', { status: 401 })
+    if (url.endsWith('/messages') && options.headers['x-api-key'] !== 'model-token') return new Response('bad key', { status: 401 })
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'example/chat' }] })
+    const body = JSON.parse(options.body)
+    if (body.reject) return new Response('model-token', { status: 429 })
+    if (body.stream) {
+      return new Response('data: first\n\ndata: second\n\n', { headers: { 'content-type': 'text/event-stream' } })
+    }
+    return Response.json({ path: new URL(url).pathname, body, version: options.headers['anthropic-version'],
+      choices: [{ message: { content: 'OK' } }] })
+  }
+}
+
+test('gateway routes native QuWork requests, streaming, tests and model pools', { timeout: 45000 }, async t => {
+  const probe = http.createServer().listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  const port = probe.address().port
+  await new Promise(resolve => probe.close(resolve))
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'quwork-test-'))
+  const mock = 'data:text/javascript;base64,' + Buffer.from('(' + mockUpstream + ')()').toString('base64')
+  const child = fork(new URL('./server.mjs', import.meta.url), [], {
+    env: { ...process.env, HOME: home, USERPROFILE: home, LOCAL_MODEL_GATEWAY_PORT: String(port) },
+    execArgv: ['--import', mock], silent: true, windowsHide: true
+  })
+  t.after(async () => {
+    if (child.exitCode === null && !child.signalCode) {
+      const exit = once(child, 'exit')
+      child.kill()
+      await exit
+    }
+    await fs.rm(home, { recursive: true, force: true, maxRetries: 5 })
+  })
+  let key
+  const call = (route, body, method = body ? 'POST' : 'GET') => fetch('http://127.0.0.1:' + port + route, {
+    method, headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01',
+      ...(key ? { Authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body)
+  })
+  for (let i = 0; i < 100; i++) {
+    if (await call('/healthz').then(r => r.ok, () => false)) break
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.equal((await call('/v1/responses', { model })).status, 401)
+  const connected = await call('/admin/quwork/account', { llmToken: session.llmToken })
+  assert.equal(connected.status, 200)
+  assert.doesNotMatch(await connected.text(), /model-token/)
+  assert.equal((await call('/admin/quwork/credits')).status, 400)
+  const saved = once(child, 'message')
+  child.send({ type: 'quwork-login', id: 'login', session })
+  assert.deepEqual((await saved)[0], { id: 'login', error: null })
+  assert.equal((await (await call('/admin/quwork/status')).json()).creditsAvailable, true)
+  assert.equal((await (await call('/admin/upstreams/test', { model })).json()).reply, 'OK')
+  key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
+  assert.ok((await (await call('/v1/models')).json()).data.some(item => item.id === model))
+  for (const route of ['/v1/messages', '/v1/responses', '/v1/chat/completions']) {
+    const input = { model, tools: [{ name: 'example' }], stream: false }
+    const data = await (await call(route, input)).json()
+    assert.equal(data.path, route)
+    assert.deepEqual(data.body, { ...input, model: 'example/chat' })
+    if (route === '/v1/messages') assert.equal(data.version, '2023-06-01')
+    const stream = await call(route, { ...input, stream: true })
+    assert.equal(stream.headers.get('content-type'), 'text/event-stream')
+    assert.equal(await stream.text(), 'data: first\n\ndata: second\n\n')
+  }
+  const failed = await call('/v1/responses', { model, reject: true })
+  assert.equal(failed.status, 429)
+  assert.doesNotMatch(await failed.text(), /model-token/)
+  assert.equal((await call('/admin/source-pool', { models: [model], strategy: 'priority' })).status, 200)
+  for (const route of ['/v1/chat/completions', '/v1/messages']) {
+    const result = await call(route, { model: 'pool/auto' })
+    assert.equal(result.headers.get('x-local-model-gateway-upstream'), model)
+    assert.equal((await result.json()).path, route)
+  }
+  assert.equal((await call('/admin/quwork/account', undefined, 'DELETE')).status, 200)
+  assert.equal((await call('/v1/messages', { model })).status, 401)
+})

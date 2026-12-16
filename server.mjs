@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { createQuwork } from './quwork-adapter/index.mjs'
 import { spawn } from 'node:child_process'
 import { readAccount as readKbotAccount } from './kbot-adapter/src/account.mjs'
 import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUsage } from './kbot-adapter/src/harness.mjs'
@@ -35,6 +37,16 @@ const HOME = os.homedir()
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(HERE, 'config.json')
 const DATA_DIR = path.join(HOME, '.local-model-gateway')
+const quwork = createQuwork(DATA_DIR)
+if (process.send) {
+  process.on('message', message => {
+    if (message?.type !== 'quwork-login') return
+    const reply = error => {
+      if (process.connected) process.send({ id: message.id, error }, () => {})
+    }
+    quwork.connect(message.session).then(() => reply(null), error => reply(error.status ? error.message : '无法保存 QuWork 凭据。'))
+  })
+}
 const KEYS_PATH = path.join(DATA_DIR, 'api-keys.json')
 const AMD_KEY_PATH = path.join(DATA_DIR, 'amd-api-key.json')
 const WORKBUDDY_POOL_PATH = path.join(DATA_DIR, 'workbuddy-pool.json')
@@ -1088,6 +1100,14 @@ function sourcePoolCatalog () {
   ]
 }
 
+async function allModels (refresh = false) {
+  const [workbuddy, ...sources] = await Promise.all([
+    catalog(), ...[kiloCatalog(), freeLlmCatalog(), openCodeCatalog(), kbotCatalog(), amdModelCatalog(), quwork.catalog(refresh)]
+      .map(source => source.catch(() => []))
+  ])
+  return [...displayWorkbuddyModels(workbuddy), ...sources.flat(), ...externalUpstreamCatalog(), ...sourcePoolCatalog()]
+}
+
 function externalUpstreamCatalog () {
   return readExternalUpstreams().filter(entry => entry.enabled).flatMap(entry => entry.models.map(rawId => ({
     id: externalModelId(entry.id, rawId), raw_id: rawId, region: 'external', vendor: entry.name, display_name: `${entry.name} · ${rawId}`,
@@ -1127,6 +1147,28 @@ async function amdModelCatalog (force = false) {
   const models = await fetchAmdCatalog()
   amdCatalogCache = { at: Date.now(), models }
   return models
+}
+
+async function proxyQuwork (req, res, route, body) {
+  const controller = new AbortController()
+  res.once('close', () => { if (!res.writableEnded) controller.abort() })
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(600000)])
+  try {
+    const upstream = await quwork.forward(route, body, signal, req.headers['anthropic-version'])
+    if (!upstream.body) throw new Error('QuWork 未返回响应。')
+    res.writeHead(upstream.status, {
+      'Content-Type': upstream.headers.get('content-type') || 'application/json',
+      'Cache-Control': 'no-store, no-transform', 'Access-Control-Allow-Origin': '*'
+    })
+    await pipeline(Readable.fromWeb(upstream.body), res, { signal })
+  } catch (error) {
+    if (res.destroyed || res.headersSent) return
+    const status = error.status || 502
+    const type = ({ 400: 'invalid_request_error', 401: 'authentication_error', 403: 'permission_error', 429: 'rate_limit_error' })[status] || 'api_error'
+    const message = error.status ? error.message : 'QuWork 连接中断。'
+    if (route === '/messages') anthropicError(res, status, type, message)
+    else writeJson(res, status, { error: { type, message } })
+  }
 }
 
 async function proxyAmdChat (body, res, anthropic = false) {
@@ -1497,6 +1539,7 @@ async function handleMessages (req, res) {
   // the answer keeps the name the client asked for: Claude Code checks it.
   const alias = Object.prototype.hasOwnProperty.call(CONFIG.aliases ?? {}, requested) ? CONFIG.aliases[requested] : undefined
   const resolved = alias ?? requested
+  if (resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/messages', { ...body, model: resolved })
   if (resolved.startsWith('pool/')) {
     await proxySourcePool(req, { ...body, model: resolved }, res, true)
     return
@@ -1669,6 +1712,7 @@ async function handleOpenAIChat (req, res) {
   try { body = JSON.parse(await readBody(req)) } catch { writeJson(res, 400, { error: { message: 'Invalid JSON', type: 'invalid_request_error' } }); return }
   const requested = String(body.model ?? '')
   const resolved = CONFIG.aliases?.[requested] ?? requested
+  if (resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/chat/completions', { ...body, model: resolved })
   if (resolved.startsWith('pool/')) {
     await proxySourcePool(req, { ...body, model: resolved }, res)
     return
@@ -1784,6 +1828,7 @@ async function kbotCompletion (body, res, anthropic = false, requested = body.mo
 }
 
 async function testUpstreamModel (modelId) {
+  if (modelId.startsWith('quwork/')) return quwork.test(modelId)
   if (modelId.startsWith('ext/')) {
     const { entry, rawId } = resolveExternalModel(readExternalUpstreams(), modelId)
     const started = Date.now()
@@ -1957,6 +2002,24 @@ const server = http.createServer((req, res) => {
     const origin = req.headers.origin
     const allowedOrigins = new Set([`http://127.0.0.1:${CONFIG.port}`, `http://localhost:${CONFIG.port}`])
     if (!isLoopback(req) || (origin && !allowedOrigins.has(origin))) { writeJson(res, 403, { error: 'Local access only.' }); return }
+    if (route.startsWith('/admin/quwork/')) {
+      const handle = async () => {
+        if (route === '/admin/quwork/credits' && req.method === 'GET') return quwork.credits()
+        if (route === '/admin/quwork/account' && req.method === 'POST') {
+          let input
+          try { input = JSON.parse(await readBody(req)) } catch { throw Object.assign(new Error('无效的账号数据。'), { status: 400 }) }
+          await quwork.connect(input)
+        } else if (route === '/admin/quwork/account' && req.method === 'DELETE') {
+          await quwork.remove()
+        } else if (route !== '/admin/quwork/status' || req.method !== 'GET') {
+          throw Object.assign(new Error('未知的 QuWork 管理请求。'), { status: 404 })
+        }
+        return quwork.status()
+      }
+      handle().then(result => writeJson(res, 200, result, { 'Cache-Control': 'no-store' }))
+        .catch(error => writeJson(res, error.status || 500, { error: error.status ? error.message : '无法更新 QuWork 本机凭据。' }))
+      return
+    }
     if (route === '/admin/workbuddy/login' && req.method === 'POST') {
       readBody(req).then(raw => {
         const region = JSON.parse(raw).region
@@ -2095,7 +2158,7 @@ const server = http.createServer((req, res) => {
     }
     if (route === '/admin/models' && req.method === 'GET') {
       if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0; amdCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...externalUpstreamCatalog(), ...sourcePoolCatalog()] }))
+      allModels(url.searchParams.get('refresh') === '1').then(data => writeJson(res, 200, { data }))
         .catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
@@ -2249,8 +2312,7 @@ const server = http.createServer((req, res) => {
     if (!validApiKey(req)) { sendApiKeyError(res); return }
   }
   if (route === '/v1/models' || route === '/models') {
-    Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => {
-      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...externalUpstreamCatalog(), ...sourcePoolCatalog()]
+    allModels().then(list => {
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({
@@ -2286,8 +2348,9 @@ const server = http.createServer((req, res) => {
       let body
       try { body = JSON.parse(raw) } catch { writeJson(res, 400, { error: { type: 'invalid_request_error', message: 'Invalid JSON' } }); return }
       const resolved = CONFIG.aliases?.[body.model] ?? body.model
+      if (typeof resolved === 'string' && resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/responses', { ...body, model: resolved })
       if (typeof resolved !== 'string' || !resolved.startsWith('free-llm/') || resolved.length === 'free-llm/'.length) {
-        writeJson(res, 400, { error: { type: 'invalid_request_error', message: 'Responses API requires a Free-LLM model.' } }); return
+        writeJson(res, 400, { error: { type: 'invalid_request_error', message: 'Responses API requires a QuWork or Free-LLM model.' } }); return
       }
       proxyFreeLlm({ ...body, model: resolved }, res, '/v1/responses')
     }).catch(error => writeJson(res, 400, { error: { type: 'invalid_request_error', message: error.message } }))

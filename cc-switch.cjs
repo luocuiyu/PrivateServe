@@ -18,7 +18,7 @@ function provider(client, model) {
   const params = {
     resource: 'provider', app: client, name: 'PrivateServe · ' + model,
     endpoint: anthropic ? gateway : gateway + '/v1',
-    apiFormat: anthropic ? 'anthropic' : 'openai_chat',
+    apiFormat: anthropic ? 'anthropic' : client === 'codex' && model.startsWith('quwork/') ? 'openai_responses' : 'openai_chat',
     model, enabled: 'false', homepage: 'https://github.com/luocuiyu/PrivateServe'
   }
   if (anthropic) Object.assign(params, {haikuModel:model, sonnetModel:model, opusModel:model, fableModel:model})
