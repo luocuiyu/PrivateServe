@@ -4,7 +4,7 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
-## v0.8.0
+## v0.9.0
 
 - 主页保留樱粉色角色横幅。总览显示网关运行时长、来源状态和模型数量，可直接复制 OpenAI 与 Anthropic 接入地址。窗口可见时每 15 秒检查一次本机服务。
 - 按 `Ctrl+K` 跨来源搜索模型名称、ID 或厂商。点击卡片右上角的星标收藏，收藏的 ID 保存在本机。暂时不在目录中的模型会在重新出现后恢复显示。
@@ -13,15 +13,15 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 ## CC Switch 快速接入
 
-Windows x64 安装包包含 [CC Switch v4.0.56 便携版](https://github.com/farion1231/cc-switch/releases/tag/v4.0.56)。在桌面版侧栏选择 **CC Switch → 打开完整管理器**，即可在独立窗口管理供应商、路由、MCP、Skills、提示词和其他设置。已有 CC Switch 实例可能接管打开请求。退出 PrivateServe 不会关闭管理器，使用本机模型时请保持网关运行。
+Windows x64 版从 [CC Switch v4.0.56 源码](https://github.com/farion1231/cc-switch/tree/9b6e62e8c4303783a14e6961db6cb5cda53471d7) 构建内嵌管理器，沿用其本机配置与数据库。侧栏选择 **CC Switch → 管理器**，即可在同一窗口管理供应商、路由、MCP、Skills 和提示词。切换到其他页面时管理器保持运行。请先退出单独安装的 CC Switch，避免多个实例同时操作配置。需要 Windows WebView2 运行环境。
 
-1. 在“模型目录”找到模型或模型池，点击“接入 CC Switch”。也可在侧栏的 CC Switch 页面直接选择模型。
-2. 选择客户端并核对地址，点击“生成专用密钥并导入”。PrivateServe 使用[官方导入协议](https://github.com/farion1231/cc-switch/blob/v4.0.56/docs/guides/deeplink-site-integration-guide-zh.md)，通过本机进程启动参数传递新生成的网关密钥。能读取进程命令行的软件可能看到该密钥。上游密钥不参与导入。
-3. 在 CC Switch 核对供应商并确认，按需开启立即切换或添加到应用配置。每次导入都会新建配置和密钥。取消导入后，在“API 密钥”按客户端名称和尾号撤销未使用的密钥。
+在模型目录点击“接入 CC Switch”，选择客户端并核对地址，点击“生成专用密钥并导入”。应用会通过本机命名管道传入新的网关密钥，原始上游密钥不参与导入。在内嵌管理器中核对并确认，可选择立即切换。若取消，请从“API 密钥”撤销对应的新密钥。每次导入都会创建新的配置。
 
-Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 与 Grok Build 通过 CC Switch 的本地路由转换为 Chat Completions，Claude Desktop 也需要本地路由映射模型。其余快捷入口使用 OpenAI Chat Completions。具体模型是否支持工具调用取决于上游。Gemini CLI 要求原生 Gemini 接口，请在完整管理器中另行配置。网页版不启动本地程序。
+Claude Code 和 Claude Desktop 使用 Anthropic Messages。Codex 与 Grok Build 通过 CC Switch 的本地路由转换为 Chat Completions，Claude Desktop 也需要本地路由映射模型。其余快捷入口使用 OpenAI Chat Completions。Gemini CLI 要求原生 Gemini 接口，可在管理器中另行配置供应商。网页版不加载原生管理器。
 
-源码运行和打包会先执行 `npm run cc:prepare`。首次准备需要 Windows 自带的 curl.exe、tar.exe 和 GitHub 网络连接，也可将官方 `CC-Switch-v4.0.56-Windows-Portable.zip` 预先放入 `release/`。构建脚本验证压缩包和程序的 SHA-256，首次打开时将已验证的组件复制到应用数据目录，以避免管理器运行时锁定安装目录。CC Switch 由 Jason Young 发布，采用 [MIT 许可证](CC-Switch-LICENSE.txt)。
+### 构建内嵌组件
+
+在 GitHub Actions 运行 Embedded CC Switch 工作流，下载并解压 PrivateServe-Panel 构建产物到 `release/embedded/PrivateServe-Panel.exe`，再运行 `npm ci` 和 `npm run dist`。本地重建时可使用工作流中的固定提交和工具链，对全新的上游源码执行 `node embedded/prepare.cjs 上游源码目录`，然后在该目录运行 `pnpm install --frozen-lockfile` 和 `pnpm tauri build --no-bundle`，将生成的 cc-switch.exe 放在上述路径并改名。上游代码遵循 [MIT 许可证](CC-Switch-LICENSE.txt)。
 
 ## 夸克 KBot
 

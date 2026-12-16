@@ -302,6 +302,27 @@ a.dashboard-stat small { color: var(--accent-ink); }
 #edit-dialog :is(input,textarea) { width: 100%; margin: 16px 0; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; resize: vertical; }
 
 /* CC Switch */
+.cc-bar, .cc-tabs { display: flex; align-items: center; gap: 12px; }
+.cc-bar { margin-bottom: 15px; flex-wrap: wrap; }
+.cc-bar h1 { margin: 0; font-size: 19px; }
+.cc-tabs { padding: 3px; gap: 2px; background: #f1eaf0; border-radius: 10px; }
+.cc-tabs button { background: none; color: var(--ink-2); border: 0; border-radius: 8px; padding: 6px 14px; font-size: 12px; }
+.cc-tabs button[aria-pressed=true] { background: white; color: var(--accent-ink); box-shadow: 0 1px 4px #30283b18; font-weight: 600; }
+.cc-tabs button:hover { color: var(--accent); }
+#cc-version { margin-left: auto; }
+.panel-mode { overflow: hidden; }
+.panel-mode .view-head, .panel-mode #notice { display: none; }
+.panel-mode .main { min-height: 0; padding: 0; }
+.panel-mode .shell { grid-template-columns: 64px minmax(0,1fr); height: var(--screen-height); }
+.panel-mode .rail { padding: 14px 8px; align-items: center; }
+.panel-mode .brand { padding: 0 0 15px; }
+.panel-mode :is(.brand-copy,.nav-group-label,.nav-label,.rail-foot) { display: none; }
+.panel-mode .nav a { justify-content: center; padding: 0; }
+.panel-mode #switch { display: flex; flex-direction: column; height: var(--screen-height); padding: 0; max-width: none; }
+.panel-mode .cc-bar { padding: 8px 14px; margin: 0; border-bottom: 1px solid var(--rule); }
+#cc-panel { flex: 1; min-height: 0; display: grid; justify-items: center; align-content: center; background: white; color: var(--ink-2); }
+#cc-panel p { max-width: 80%; text-align: center; }
+
 .model-actions { display: flex; flex-wrap: wrap; margin-top: auto; gap: 6px; }
 .model-actions .btn { flex: 1 0 auto; padding: 0 9px; }
 .switch-layout { display: grid; gap: 14px; grid-template-columns: minmax(0,1.35fr) minmax(230px,1fr); align-items: start; }

@@ -71,6 +71,8 @@ async function startServer() {
 function createWindow() {
   window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', autoHideMenuBar: true, icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
   window.setMenu(null)
+  window.webContents.on('did-start-loading', () => manager.hide())
+  window.webContents.on('render-process-gone', () => manager.hide())
   window.loadURL(url)
   window.webContents.once('did-finish-load', () => {
     if (app.isPackaged) setTimeout(() => { checkForUpdates() }, 2000)
@@ -132,9 +134,12 @@ ipcMain.handle('update:download', () => {
   return downloadPromise
 })
 ipcMain.handle('update:install', () => {
-  if (updateState.status === 'downloaded') autoUpdater.quitAndInstall()
+  if (updateState.status === 'downloaded') {
+    isQuitting = true
+    manager.stop().then(() => autoUpdater.quitAndInstall())
+  }
 })
-require('./cc-switch.cjs').register(app, ipcMain, () => window)
+const manager = require('./cc-switch.cjs').register(app, ipcMain, () => window)
 ipcMain.handle('app:version', () => app.getVersion())
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -146,8 +151,13 @@ else {
   })
   app.on('activate', showWindow)
 }
-app.on('before-quit', () => {
-  isQuitting = true
+app.on('before-quit', event => {
+  if (!isQuitting) {
+    event.preventDefault()
+    isQuitting = true
+    manager.stop().finally(() => app.quit())
+    return
+  }
   if (ownsServer && serverProcess) serverProcess.kill()
   tray?.destroy()
 })
