@@ -485,6 +485,7 @@ const workbuddyCreditsCache = new Map()
 async function workbuddyCredits (region, force = false) {
   const cached = workbuddyCreditsCache.get(region)
   if (!force && cached && Date.now() - cached.at < 60000) return cached.value
+  if (force) workbuddyCreditsCache.delete(region)
   const account = selectedAccount(region)
   if (!account) throw new Error(`尚未登录 WorkBuddy ${region === 'cn' ? '国内版' : '国际版'}。`)
   const cred = await refreshIfNeeded(account)
@@ -2205,12 +2206,16 @@ const server = http.createServer((req, res) => {
     }
     if (route === '/admin/kbot/status' && req.method === 'GET') {
       readKbotAccount().then(async account => {
-        const [models, usage] = await Promise.all([listKbotModels(account), readKbotUsage(account).catch(() => null)])
+        const [models, usage] = await Promise.all([
+          listKbotModels(account).catch(() => null),
+          readKbotUsage(account).catch(() => null)
+        ])
+        if (!models && !usage) throw new Error('无法获取夸克 KBot 的积分和模型，请检查网络或重新登录。')
         writeJson(res, 200, {
           available: true, name: account.nickname,
-          models: models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length,
+          models: models?.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length ?? null,
           usage: usage && { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week }
-        })
+        }, { 'Cache-Control': 'no-store' })
       }).catch(error => writeJson(res, 200, { available: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }))
       return
     }

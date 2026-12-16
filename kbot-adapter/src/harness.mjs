@@ -99,6 +99,7 @@ export async function listModels(account) {
   const requestId = randomUUID()
   const request = signRequest({ method: "GET", path: HARNESS_MODELS_PATH, ut: account.utdId, bizId: BIZ_ID, reqId: requestId })
   const response = await fetch(`${HARNESS_ORIGIN}${HARNESS_MODELS_PATH}?${accountQuery(account, requestId)}`, {
+    signal: AbortSignal.timeout(20000),
     headers: signedHeaders(account, { sign: request.sign, timestamp: request.timestamp, accept: "application/json" }),
   })
   const json = await response.json()
@@ -164,6 +165,7 @@ export async function readUsage(account) {
     fetch_identity: "true",
   })
   const response = await fetch(`${MEMBER_ORIGIN}/1/right/credit/usage?${query}`, {
+    signal: AbortSignal.timeout(20000),
     method: "POST",
     headers: {
       "content-type": "application/json",

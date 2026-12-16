@@ -118,7 +118,7 @@
         <div class="source-actions">
           <button type="button" class="button primary" id="kbot-connect">连接夸克 KBot</button>
           <a class="button" id="kbot-models" href="#models" data-catalog="kbot" hidden>查看模型</a>
-          <button type="button" class="button" id="kbot-refresh">刷新额度</button>
+          <button type="button" class="button" id="kbot-refresh">刷新积分</button>
           <a class="text-link" id="kbot-download" href="https://www.quark.cn/" target="_blank" rel="noopener" hidden>安装夸克 <span aria-hidden="true">↗</span></a>
         </div>
       </section>
@@ -360,7 +360,7 @@
     renderOverviewSources()
     const workbuddyBlock=document.createElement('section')
     workbuddyBlock.className='block workbuddy-block'
-    workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 账号池</h2><span class="block-note">国内版与国际版</span></div>'
+    workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 积分</h2><button type="button" class="button" id="wb-refresh">刷新积分</button></div><p class="block-note" id="wb-credit-status" role="status"></p>'
     workbuddyBlock.append($('workbuddy-credits'),sourceList.querySelector('.pool-panel'))
     const importAction=$('wb-import').closest('.source-actions')
     workbuddyBlock.append($('wb-import').closest('label'))
@@ -463,27 +463,54 @@
     $('workbuddy-pool').onclick=async e=>{
       const select=e.target.closest('[data-select-account]'),rename=e.target.closest('[data-rename-account]'),remove=e.target.closest('[data-remove-account]')
       try{
-        if(select){await json('/admin/workbuddy/pool',{method:'POST',body:JSON.stringify({region:select.dataset.region,selectedId:select.dataset.selectAccount})});await loadWorkbuddyPool();await loadModels(true)}
+        if(select){await json('/admin/workbuddy/pool',{method:'POST',body:JSON.stringify({region:select.dataset.region,selectedId:select.dataset.selectAccount})});await loadWorkbuddyPool();await Promise.all([loadWorkbuddyCredits(true),loadModels(true)])}
         if(rename){const name=await editValue('账号显示名称',rename.dataset.name);if(name===null)return;await json(`/admin/workbuddy/accounts/${rename.dataset.renameAccount}`,{method:'PATCH',body:JSON.stringify({name})});await loadWorkbuddyPool();await loadModels(true)}
         if(remove){if(!confirm('移除后，该账号保存的 WorkBuddy 登录凭据会被删除。确认移除？'))return;await json(`/admin/workbuddy/accounts/${remove.dataset.removeAccount}`,{method:'DELETE'});await loadHealth();await loadWorkbuddyPool();await loadWorkbuddyCredits(true);await loadModels(true)}
       }catch(error){notice(error.message,true)}
     }
-    async function loadWorkbuddyCredits(refresh=false){const host=$('workbuddy-credits');try{const data=await json(refresh?'/admin/workbuddy/credits?refresh=1':'/admin/workbuddy/credits');const fmt=n=>Number(n||0).toLocaleString('zh-CN',{maximumFractionDigits:2});host.innerHTML=['cn','global'].map(region=>{const item=data.regions[region],name=region==='cn'?'国内版':'国际版';if(!item.available)return `<span>${name}：${escapeHtml(item.message||'无法读取积分')}</span>`;const detail=(item.groups||[]).filter(group=>group.remaining>0).map(group=>`${escapeHtml(group.name)} ${fmt(group.remaining)}`).join(' · ');return `<span>${name}当前账号剩余 <strong>${fmt(item.remaining)} / ${fmt(item.total)}</strong>${detail?`<small>${detail}</small>`:''}</span>`}).join('')}catch(e){host.textContent=`积分读取失败：${e.message}`}}
+    let wbCreditVersion=0
+    async function loadWorkbuddyCredits(refresh=false) {
+      const version=++wbCreditVersion
+      const host=$('workbuddy-credits'), button=$('wb-refresh'), tip=$('wb-credit-status')
+      button.disabled=true
+      button.textContent='刷新中…'
+      tip.textContent='正在读取国内版和国际版当前账号的积分…'
+      try {
+        const data=await json(refresh?'/admin/workbuddy/credits?refresh=1':'/admin/workbuddy/credits',{cache:'no-store'})
+        if (version!==wbCreditVersion) return
+        const fmt=n=>Number(n||0).toLocaleString('zh-CN',{maximumFractionDigits:2})
+        host.innerHTML=['cn','global'].map(region=>{const item=data.regions[region],name=region==='cn'?'国内版':'国际版';if(!item.available)return `<span>${name}：${escapeHtml(item.message||'无法读取积分')}</span>`;const detail=(item.groups||[]).filter(group=>group.remaining>0).map(group=>`${escapeHtml(group.name)} ${fmt(group.remaining)}`).join(' · ');return `<span>${name}当前账号剩余 <strong>${fmt(item.remaining)} / ${fmt(item.total)}</strong>${detail?`<small>${detail}</small>`:''}</span>`}).join('')
+        const available=['cn','global'].filter(region=>data.regions[region].available).length
+        tip.textContent=available ? (refresh?'积分更新于 ':'积分读取于 ')+new Date().toLocaleTimeString('zh-CN') : '暂未读取到积分，请检查各地区的登录状态。'
+      } catch(error) {
+        if (version===wbCreditVersion) {
+          tip.textContent='积分刷新失败，请重试。'
+          host.textContent=error.message
+        }
+      } finally {
+        if (version===wbCreditVersion) {
+          button.disabled=false
+          button.textContent='刷新积分'
+        }
+      }
+    }
+    $('wb-refresh').onclick=()=>loadWorkbuddyCredits(true)
     async function loadKilo(){try{const result=await json('/admin/kilo/status');$('kilo-badge').textContent=result.available?'已连接':'未连接';$('kilo-detail').textContent=result.available?`${result.models} 个免费模型 · 直连公开接口`:result.message}catch(e){$('kilo-badge').textContent='不可用';$('kilo-detail').textContent=e.message}}
     async function loadOpenCode(){try{const result=await json('/admin/opencode/status');$('opencode-badge').textContent=result.available?'已连接':'不可用';$('opencode-detail').textContent=result.available?`${result.models} 个本机免费模型 · 支持文本对话`:result.message}catch(e){$('opencode-badge').textContent='不可用';$('opencode-detail').textContent=e.message}}
     function kbotAmount(value) {
       if (value==null || String(value).trim()==='' || !Number.isFinite(Number(value))) return '—'
       return Number(value).toLocaleString('zh-CN',{maximumFractionDigits:2})
     }
-    async function loadKbot() {
+    async function loadKbot(force=false) {
       const refresh=$('kbot-refresh'), tip=$('kbot-tip')
       if (refresh.disabled) return
       refresh.disabled=true
-      tip.textContent='正在刷新额度…'
+      refresh.textContent='刷新中…'
+      tip.textContent='正在重新获取积分…'
       try {
-        const result=await json('/admin/kbot/status')
+        const result=await json(force?'/admin/kbot/status?refresh=1':'/admin/kbot/status',{cache:'no-store'})
         const connected=Boolean(result.available)
-        const summary=connected ? (result.name||'夸克账号')+' · '+result.models+' 个模型' : result.message||'请在夸克浏览器中登录 KBot。'
+        const summary=connected ? (result.name||'夸克账号')+' · '+(result.models==null?'模型目录暂不可用':result.models+' 个模型') : result.message||'请在夸克浏览器中登录 KBot。'
         $('kbot-badge').textContent=$('kbot-state').textContent=connected?'已连接':'未连接'
         $('kbot-detail').textContent=$('kbot-summary').textContent=summary
         $('kbot-download').hidden=connected
@@ -500,18 +527,21 @@
           $('kbot-week-limit').textContent='额度上限 '+kbotAmount(usage.week?.limit)
           tip.textContent='额度更新于 '+new Date().toLocaleTimeString('zh-CN')+' · — 表示上游未提供'
         } else {
-          tip.textContent=connected?'暂时无法读取额度，请稍后刷新。':'在夸克中完成登录后，点击「刷新额度」同步账号和模型。'
+          tip.textContent=connected?'暂时无法读取额度，请稍后刷新。':'在夸克中完成登录后，点击「刷新积分」同步账号和模型。'
         }
       } catch (error) {
         $('kbot-badge').textContent=$('kbot-state').textContent='不可用'
         $('kbot-detail').textContent=$('kbot-summary').textContent=error.message
         $('kbot-usage').hidden=$('kbot-models').hidden=true
         tip.textContent='请稍后刷新。'
-      } finally { refresh.disabled=false }
+      } finally {
+        refresh.disabled=false
+        refresh.textContent='刷新积分'
+      }
     }
     $('kbot-refresh').onclick=async()=>{
       const wasOffline=$('kbot-models').hidden
-      await loadKbot()
+      await loadKbot(true)
       if(wasOffline && !$('kbot-models').hidden)loadModels(true)
     }
     async function loadAmd(){try{const result=await json('/admin/amd/status');$('amd-badge').textContent=result.configured?'已配置':result.available?'待配置':'不可用';$('amd-detail').textContent=result.available?`${result.models} 个公开免费模型 · ${result.configured?'已配置 Key':'需要 AMD Key'}`:result.message;$('amd-key-remove').hidden=!result.configured}catch(e){$('amd-badge').textContent='不可用';$('amd-detail').textContent=e.message}}
