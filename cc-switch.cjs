@@ -9,24 +9,25 @@ const clients = {
   workbuddy: 'WorkBuddy', zcode: 'ZCode'
 }
 
-function provider(client, model) {
+function provider(client, model, poolResponses = false) {
   if (typeof client !== 'string' || !Object.hasOwn(clients, client)) throw Error('请选择支持的客户端')
   if (typeof model !== 'string' || !model || model.length > 512 || /[\x00-\x1f\x7f"'\\$\x60{},]/.test(model)) {
     throw Error('此模型 ID 不支持快捷导入，请在 CC Switch 中手动配置')
   }
   const anthropic = client === 'claude' || client === 'claude-desktop'
+  const responses = client === 'codex' && (/^(quwork|free-llm)\//.test(model) || (model.startsWith('pool/') && poolResponses === true))
   const params = {
     resource: 'provider', app: client, name: 'PrivateServe · ' + model,
     endpoint: anthropic ? gateway : gateway + '/v1',
-    apiFormat: anthropic ? 'anthropic' : client === 'codex' && model.startsWith('quwork/') ? 'openai_responses' : 'openai_chat',
+    apiFormat: anthropic ? 'anthropic' : responses ? 'openai_responses' : 'openai_chat',
     model, enabled: 'false', homepage: 'https://github.com/luocuiyu/PrivateServe'
   }
   if (anthropic) Object.assign(params, {haikuModel:model, sonnetModel:model, opusModel:model, fableModel:model})
   return params
 }
 
-async function sendProvider(target, client, model, start, request = fetch) {
-  const params = provider(client, model)
+async function sendProvider(target, client, model, start, request = fetch, poolResponses = false) {
+  const params = provider(client, model, poolResponses)
   const name = ('CC Switch · ' + clients[client] + ' · ' + model).slice(0,60)
   const response = await request(gateway + '/admin/keys', {
     method:'POST', redirect:'error', headers:{'Content-Type':'application/json'},
@@ -76,7 +77,7 @@ function register(app, ipcMain, getWindow) {
       await host.start()
       if (!selection) return
       return await sendProvider(host, selection.client, selection.model,
-        (target, params) => target.importProvider(params))
+        (target, params) => target.importProvider(params), fetch, selection.responses)
     } finally { busy = false }
   })
   return {

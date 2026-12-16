@@ -26,7 +26,8 @@ import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUs
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
 import { createWorkbuddyPool } from './workbuddy-pool.mjs'
-import { createSourcePoolRouter, normalizePoolModels, normalizePoolGroups } from './source-pool.mjs'
+import { createSourcePoolRouter, normalizePoolModels, normalizePoolGroups, supportsResponses } from './source-pool.mjs'
+import { createUsage } from './gateway-usage.mjs'
 import { UPSTREAM_PRESETS, validateUpstream, normalizeUpstreamModels, externalModelId, resolveExternalModel, discoverUpstreamModels, sendUpstreamChat } from './external-upstreams.mjs'
 
 // ---------------------------------------------------------------------------
@@ -129,7 +130,7 @@ function writePoolSettings (settings) {
 function readSourcePool () {
   let saved = {}
   try { saved = JSON.parse(fs.readFileSync(SOURCE_POOL_PATH, 'utf8')) } catch { /* optional */ }
-  return { models: Array.isArray(saved.models) ? saved.models : [], groups: Array.isArray(saved.groups) ? saved.groups : [], strategy: saved.strategy === 'round-robin' ? 'round-robin' : 'priority' }
+  return { models: Array.isArray(saved.models) ? saved.models : [], groups: Array.isArray(saved.groups) ? saved.groups : [], adaptive: saved.adaptive === true, strategy: saved.strategy === 'round-robin' ? 'round-robin' : 'priority' }
 }
 
 function writeSourcePool (settings) {
@@ -1096,8 +1097,8 @@ function sourcePoolCatalog () {
   if (!members.length) return []
   const common = { region: 'pool', created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null }
   return [
-    { ...common, id: 'pool/auto', raw_id: 'auto', vendor: '自动路由', display_name: `全部分组 · ${new Set(members).size} 个上游模型` },
-    ...groups.filter(group => group.models.length).map(group => ({ ...common, id: `pool/${group.id}`, raw_id: group.id, vendor: group.name, display_name: `${group.name}组 · ${group.models.length} 个模型` })),
+    { ...common, id: 'pool/auto', raw_id: 'auto', responses: members.some(supportsResponses), vendor: '自动路由', display_name: `全部分组 · ${new Set(members).size} 个上游模型` },
+    ...groups.filter(group => group.models.length).map(group => ({ ...common, id: `pool/${group.id}`, raw_id: group.id, responses: group.models.some(supportsResponses), vendor: group.name, display_name: `${group.name}组 · ${group.models.length} 个模型` })),
   ]
 }
 
@@ -1121,26 +1122,31 @@ async function externalChat (modelId, body) {
   return sendUpstreamChat(entry, { ...body, model: rawId })
 }
 
-const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => fetch(`http://127.0.0.1:${CONFIG.port}${request.anthropic ? '/v1/messages' : '/v1/chat/completions'}`, {
-  method: 'POST',
-  headers: { Authorization: `Bearer ${request.key}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ ...request.body, model }),
-  signal,
-}))
+const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => {
+  const endpoint = { messages: 'messages', responses: 'responses', chat: 'chat/completions' }[request.protocol]
+  return statistics.attempt(request.trace, model, id => fetch(`http://127.0.0.1:${CONFIG.port}/v1/${endpoint}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${request.key}`, 'Content-Type': 'application/json',
+      'X-PrivateServe-Attempt': id, ...(request.version ? { 'anthropic-version': request.version } : {})
+    },
+    body: JSON.stringify({ ...request.body, model }), signal
+  }))
+})
 
-async function proxySourcePool (req, body, res, anthropic = false) {
+async function proxySourcePool (req, body, res, protocol = 'chat') {
   if (!/^pool\/[a-z][a-z0-9-]*$/.test(body.model)) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '未知的模型池 ID。' } }); return }
   const settings = readSourcePool()
   if (![...settings.models, ...settings.groups.flatMap(group => group.models || [])].length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在总览页配置多来源模型池。' } }); return }
   const controller = new AbortController()
   res.on('close', () => { if (!res.writableEnded) controller.abort() })
   try {
-    const { response, model } = await sourcePoolRouter.groups(settings, body.model.slice(5), { body, key: apiKeyFromRequest(req), anthropic }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
+    const { response, model } = await sourcePoolRouter.groups(settings, body.model.slice(5), { body, key: apiKeyFromRequest(req), protocol, trace: res.trace, adaptive: settings.adaptive, version: req.headers['anthropic-version'] }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
     res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Local-Model-Gateway-Upstream': model })
-    if (response.body) Readable.fromWeb(response.body).pipe(res)
+    if (response.body) await pipeline(Readable.fromWeb(response.body), res)
     else res.end()
   } catch (error) {
-    if (!res.headersSent) writeJson(res, Number(error.status) >= 400 && Number(error.status) < 600 ? error.status : 502, { error: { type: 'upstream_error', message: error.message } })
+    if (!res.destroyed && !res.headersSent) writeJson(res, Number(error.status) >= 400 && Number(error.status) < 600 ? error.status : 502, { error: { type: 'upstream_error', message: error.message } })
   }
 }
 async function amdModelCatalog (force = false) {
@@ -1155,7 +1161,7 @@ async function proxyQuwork (req, res, route, body) {
   res.once('close', () => { if (!res.writableEnded) controller.abort() })
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(600000)])
   try {
-    const upstream = await quwork.forward(route, body, signal, req.headers['anthropic-version'])
+    const upstream = await quwork.forward(route, body, signal, req.headers['anthropic-version'], id => { res.trace.account = id })
     if (!upstream.body) throw new Error('QuWork 未返回响应。')
     res.writeHead(upstream.status, {
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
@@ -1494,7 +1500,7 @@ async function handleCompatibleMessages (body, res, requested, resolved, prefix,
 // Server
 // ---------------------------------------------------------------------------
 
-const usageLog = []
+const statistics = createUsage(DATA_DIR)
 
 function log (message) {
   const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19)
@@ -1540,9 +1546,10 @@ async function handleMessages (req, res) {
   // the answer keeps the name the client asked for: Claude Code checks it.
   const alias = Object.prototype.hasOwnProperty.call(CONFIG.aliases ?? {}, requested) ? CONFIG.aliases[requested] : undefined
   const resolved = alias ?? requested
+  statistics.observe(req, res, 'messages', resolved)
   if (resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/messages', { ...body, model: resolved })
   if (resolved.startsWith('pool/')) {
-    await proxySourcePool(req, { ...body, model: resolved }, res, true)
+    await proxySourcePool(req, { ...body, model: resolved }, res, 'messages')
     return
   }
   if (resolved.startsWith('ext/')) {
@@ -1585,7 +1592,7 @@ async function handleMessages (req, res) {
 
   let upstream
   try {
-    upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId)
+    upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId, account => { res.trace.account = accountId(account) })
   } catch (error) {
     anthropicError(res, error.status || 502, error.status === 401 ? 'authentication_error' : 'api_error', error.message)
     return
@@ -1604,7 +1611,7 @@ async function handleMessages (req, res) {
       log('channel gate refused the body; retrying once with a perturbed copy')
       try {
         upstreamBody = toUpstreamBody(body, model, true)
-        upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId)
+        upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId, account => { res.trace.account = accountId(account) })
       } catch (error) { anthropicError(res, 502, 'api_error', error.message); return }
       if (upstream.statusCode !== 200) {
         const second = []
@@ -1635,7 +1642,7 @@ async function handleMessages (req, res) {
         stop_sequence: null,
         usage: { input_tokens: collected.inputTokens, output_tokens: collected.outputTokens, cache_read_input_tokens: 0 },
       })
-      usageLog.push({ at: Date.now(), model, region, ms: Date.now() - started, ...collected })
+
     } catch (error) { anthropicError(res, 502, 'api_error', error.message) }
     return
   }
@@ -1659,7 +1666,7 @@ async function handleMessages (req, res) {
   sse.event('ping', { type: 'ping' })
   try {
     await pumpStream(upstream, sse, requested, usage)
-    usageLog.push({ at: Date.now(), model, region, ms: Date.now() - started, ...usage })
+
     log(`${region}/${model} stream ok in ${Date.now() - started}ms (${usage.outputTokens} out)`)
   } catch (error) {
     sse.event('error', { type: 'error', error: { type: 'api_error', message: error.message } })
@@ -1713,6 +1720,7 @@ async function handleOpenAIChat (req, res) {
   try { body = JSON.parse(await readBody(req)) } catch { writeJson(res, 400, { error: { message: 'Invalid JSON', type: 'invalid_request_error' } }); return }
   const requested = String(body.model ?? '')
   const resolved = CONFIG.aliases?.[requested] ?? requested
+  statistics.observe(req, res, 'chat', resolved)
   if (resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/chat/completions', { ...body, model: resolved })
   if (resolved.startsWith('pool/')) {
     await proxySourcePool(req, { ...body, model: resolved }, res)
@@ -1751,7 +1759,7 @@ async function handleOpenAIChat (req, res) {
   if (!model) { writeJson(res, 400, { error: { message: 'model is required', type: 'invalid_request_error' } }); return }
   const translated = openaiToAnthropic(body)
   let upstream
-  try { upstream = await streamChatWithFailover(region, toUpstreamBody(translated, model), undefined, pinnedId) }
+  try { upstream = await streamChatWithFailover(region, toUpstreamBody(translated, model), undefined, pinnedId, account => { res.trace.account = accountId(account) }) }
   catch (error) { writeJson(res, error.status || 502, { error: { message: error.message, type: error.status === 401 ? 'authentication_error' : 'upstream_error' } }); return }
   if (upstream.statusCode !== 200) {
     const chunks = []
@@ -2003,6 +2011,10 @@ const server = http.createServer((req, res) => {
     const origin = req.headers.origin
     const allowedOrigins = new Set([`http://127.0.0.1:${CONFIG.port}`, `http://localhost:${CONFIG.port}`])
     if (!isLoopback(req) || (origin && !allowedOrigins.has(origin))) { writeJson(res, 403, { error: 'Local access only.' }); return }
+    if (route === '/admin/usage' && req.method === 'GET') {
+      writeJson(res, 200, statistics.history(), { 'Cache-Control': 'no-store' })
+      return
+    }
     if (route.startsWith('/admin/quwork/')) {
       const handle = async () => {
         if (route === '/admin/quwork/credits' && req.method === 'GET') return quwork.credits(url.searchParams.get('id'))
@@ -2154,8 +2166,9 @@ const server = http.createServer((req, res) => {
         if (!Array.isArray(input.models) || input.models.length > 12 || !['priority', 'round-robin'].includes(input.strategy)) { writeJson(res, 400, { error: '请选择有效的模型和路由方式。' }); return }
         const models = input.models.length ? normalizePoolModels(input.models) : []
         const groups = input.groups === undefined ? readSourcePool().groups : normalizePoolGroups(input.groups)
-        writeSourcePool({ models, groups, strategy: input.strategy })
-        writeJson(res, 200, { ok: true, models, groups, strategy: input.strategy })
+        const adaptive = input.adaptive === undefined ? readSourcePool().adaptive : input.adaptive === true
+        writeSourcePool({ models, groups, strategy: input.strategy, adaptive })
+        writeJson(res, 200, { ok: true, models, groups, strategy: input.strategy, adaptive })
       }).catch(error => writeJson(res, 400, { error: error.message }))
       return
     }
@@ -2359,6 +2372,8 @@ const server = http.createServer((req, res) => {
       let body
       try { body = JSON.parse(raw) } catch { writeJson(res, 400, { error: { type: 'invalid_request_error', message: 'Invalid JSON' } }); return }
       const resolved = CONFIG.aliases?.[body.model] ?? body.model
+      statistics.observe(req, res, 'responses', typeof resolved === 'string' ? resolved : '')
+      if (typeof resolved === 'string' && resolved.startsWith('pool/')) return proxySourcePool(req, { ...body, model: resolved }, res, 'responses')
       if (typeof resolved === 'string' && resolved.startsWith('quwork/')) return proxyQuwork(req, res, '/responses', { ...body, model: resolved })
       if (typeof resolved !== 'string' || !resolved.startsWith('free-llm/') || resolved.length === 'free-llm/'.length) {
         writeJson(res, 400, { error: { type: 'invalid_request_error', message: 'Responses API requires a QuWork or Free-LLM model.' } }); return
@@ -2376,7 +2391,8 @@ const server = http.createServer((req, res) => {
     return
   }
   if (route === '/stats') {
-    writeJson(res, 200, { requests: usageLog.length, recent: usageLog.slice(-20) })
+    const { rows } = statistics.history()
+    writeJson(res, 200, { requests: rows.length, recent: rows.slice(0, 20).reverse() })
     return
   }
   writeJson(res, 404, { type: 'error', error: { type: 'not_found_error', message: `no such route: ${req.method} ${route}` } })

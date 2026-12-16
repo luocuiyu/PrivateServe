@@ -23,7 +23,7 @@ export function sessionOf (input) {
 }
 
 function initial () {
-  return { version: 2, accounts: [], selectedId: '', rotate: false, autoCheckin: false }
+  return { version: 2, accounts: [], selectedId: '', rotate: false, strategy: 'round-robin', autoCheckin: false }
 }
 
 function label (name) {
@@ -100,6 +100,10 @@ export function createAccounts (vault) {
 
   function configure (input) {
     return modify(state => {
+      if (input?.action === 'strategy' && ['round-robin', 'balance', 'expiry'].includes(input.value)) {
+        state.strategy = input.value
+        return
+      }
       if (['rotate', 'autoCheckin'].includes(input?.action) && typeof input.value === 'boolean') {
         state[input.action] = input.value
         return

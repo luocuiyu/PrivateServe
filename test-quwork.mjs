@@ -42,7 +42,7 @@ test('QuWork isolates credit and inference tokens and retains the previous accou
     return Response.json({ choices: [{ message: { content: 'OK' } }] })
   }, vault)
   await client.connect(session)
-  assert.deepEqual(await client.credits(), { total: 18.25, permanent: 10, limited: 0, subscription: 8.25 })
+  assert.deepEqual(await client.credits(), { total: 18.25, permanent: 10, limited: 0, subscription: 8.25, expiresAt: null })
   await assert.rejects(client.connect({ llmToken: 'bad-token' }), { status: 403 })
   assert.equal(saved.accounts.length, 1)
   assert.equal(saved.accounts[0].llmToken, session.llmToken)
@@ -168,6 +168,33 @@ test('check-in is opt-in, skips ineligible accounts and never repeats an uncerta
   }
 })
 
+test('QuWork ranks by balance or the earliest verified expiry, then falls back to rotation', async () => {
+  const used = []
+  let queries = 0
+  const request = async (url, opts) => {
+    if (url.endsWith('/models')) return catalog()
+    const key = opts.headers.Authorization.slice(7)
+    if (url.endsWith('/self')) {
+      queries++
+      const total = { a: 10, b: 70, c: 100 }[key]
+      const sub = key === 'c' ? null : { remaining_points: 5, expires_at: Math.trunc(Date.now()/1000) + total * 100 }
+      return Response.json({ data: { points_entitlement: { total_points: total, active_subscription: sub } } })
+    }
+    used.push(key)
+    return Response.json({})
+  }
+  const client = createQuwork('', request, memoryVault())
+  for (const id of ['a','b','c']) await client.connect({ llmToken: id, accessToken: id })
+  await client.configure({ action: 'rotate', value: true })
+  for (const strategy of ['balance', 'expiry']) {
+    await client.configure({ action: 'strategy', value: strategy })
+    await client.forward('/responses', { model })
+  }
+  assert.deepEqual(used, ['c', 'a'])
+  assert.equal(queries, 3)
+  await assert.rejects(client.configure({ action: 'strategy', value: 'invalid' }))
+})
+
 // Inject the mock only in the test process. Production endpoints stay fixed.
 function mockUpstream () {
   const local = globalThis.fetch
@@ -241,11 +268,17 @@ test('gateway routes native QuWork requests, streaming, tests and model pools', 
   assert.equal(failed.status, 429)
   assert.doesNotMatch(await failed.text(), /model-token/)
   assert.equal((await call('/admin/source-pool', { models: [model], strategy: 'priority' })).status, 200)
-  for (const route of ['/v1/chat/completions', '/v1/messages']) {
+  for (const route of ['/v1/chat/completions', '/v1/messages', '/v1/responses']) {
     const result = await call(route, { model: 'pool/auto' })
     assert.equal(result.headers.get('x-local-model-gateway-upstream'), model)
     assert.equal((await result.json()).path, route)
   }
+  const { rows } = await (await call('/admin/usage')).json()
+  assert.equal(rows.length, 10)
+  assert.equal(rows.filter(row => row.pool === 'pool/auto').length, 3)
+  assert.ok(rows.every(row => row.model === model && row.account.startsWith('acc-')))
+  assert.equal(rows.filter(row => !row.ok).length, 1)
+  assert.doesNotMatch(JSON.stringify(rows), /model-token|account-token|tools|choices/)
   assert.equal((await call('/admin/quwork/account', undefined, 'DELETE')).status, 200)
   assert.equal((await call('/v1/messages', { model })).status, 401)
 })

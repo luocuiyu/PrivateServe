@@ -63,16 +63,74 @@ export function createRewards (store, send) {
     return data
   }
 
-  async function credits (id) {
+  const balances = new Map()
+
+  function expiry (value) {
+    if (!value) return null
+    const numeric = Number(value)
+    const time = Number.isFinite(numeric) ? (numeric < 1e12 ? numeric * 1000 : numeric) : Date.parse(value)
+    return Number.isFinite(time) && time > Date.now() ? time : null
+  }
+
+  async function fetchCredits (id) {
     await store.ready
     const data = await read(id || store.state().selectedId, 'self')
     const points = data.points_entitlement
     if (!points) throw failure(502, '暂未获取到积分。')
     const value = n => n != null && String(n).trim() && Number.isFinite(Number(n)) ? Number(n) : null
+    const dates = [
+      Number(points.limited_points) > 0 && expiry(points.limited_points_expires_at),
+      Number(points.active_subscription?.remaining_points) > 0 && expiry(points.active_subscription.expires_at)
+    ].filter(Boolean)
     return {
+      expiresAt: dates.length ? Math.min(...dates) : null,
       total: value(points.total_points), permanent: value(points.permanent_points),
       limited: value(points.limited_points), subscription: value(points.active_subscription?.remaining_points)
     }
+  }
+
+  async function credits (id, cached = false) {
+    await store.ready
+    id ||= store.state().selectedId
+    active(id)
+    let entry = balances.get(id)
+    if (!entry) {
+      entry = {}
+      balances.set(id, entry)
+    }
+    if (entry.pending) return entry.pending
+    if (cached && Date.now() - entry.at < 60000) return entry.value
+    entry.pending = fetchCredits(id).then(value => {
+      entry.value = value
+      return value
+    }).catch(error => {
+      entry.value = null
+      throw error
+    }).finally(() => { entry.at = Date.now(); entry.pending = null })
+    return entry.pending
+  }
+
+  async function prioritize (accounts, strategy, signal) {
+    if (!['balance', 'expiry'].includes(strategy) || accounts.length < 2) return accounts
+    const snapshots = new Map()
+    const lookup = Promise.all(accounts.filter(a => a.accessToken).map(async account => {
+      try { snapshots.set(account.id, await credits(account.id, true)) } catch { /* unknown balance */ }
+    }))
+    // Do not let a slow account service block inference. The fetch can still warm the cache.
+    let timer
+    try {
+      await Promise.race([lookup, new Promise(resolve => { timer = setTimeout(resolve, 1800) })])
+    } finally { clearTimeout(timer) }
+    signal?.throwIfAborted()
+    const now = Date.now()
+    function rank (account) {
+      const snapshot = snapshots.get(account.id)
+      if (snapshot?.total === 0) return Infinity
+      if (strategy === 'balance') return snapshot?.total > 0 ? -snapshot.total : 0
+      return snapshot?.expiresAt > now ? snapshot.expiresAt : Number.MAX_SAFE_INTEGER
+    }
+    // Stable sort keeps the rotating order for tied or unknown balances.
+    return accounts.slice().sort((a, b) => rank(a) - rank(b))
   }
 
   async function record (id, day, state, message, guard = false) {
@@ -104,6 +162,7 @@ export function createRewards (store, send) {
     if (result.granted !== true && result.claimed !== true) return pending
     const points = Number(result.points)
     const message = result.granted && points > 0 && Number.isFinite(points) ? '签到成功，+' + points + ' 积分' : '今日已签到'
+    balances.delete(id)
     return record(id, day, 'done', message)
   }
 
@@ -149,7 +208,7 @@ export function createRewards (store, send) {
     } finally { running = false }
   }
   return {
-    credits, checkin, checkAll, maintain, problem: id => problems.get(id),
-    forget (id) { problems.delete(id); attempts.delete(id) }
+    credits, prioritize, checkin, checkAll, maintain, problem: id => problems.get(id),
+    forget (id) { problems.delete(id); attempts.delete(id); balances.delete(id) }
   }
 }

@@ -146,27 +146,28 @@ export function createQuwork (dir, request = fetch, vault = createVault(dir)) {
     })
     const selected = accounts.find(a => a.id === state.selectedId)
     return {
-      accounts, selectedId: state.selectedId, rotate: state.rotate, autoCheckin: state.autoCheckin, failovers,
+      accounts, selectedId: state.selectedId, strategy: state.strategy || 'round-robin', rotate: state.rotate, autoCheckin: state.autoCheckin, failovers,
       configured: accounts.length > 0, persistent: vault.persistent,
       creditsAvailable: Boolean(selected?.creditsAvailable), models: selected?.models || 0,
       message: store.error()
     }
   }
 
-  async function forward (route, body, signal, version) {
+  async function forward (route, body, signal, version, onAccount) {
     if (!['/chat/completions', '/messages', '/responses'].includes(route)) throw failure(400, '不支持的协议。')
     await store.ready
-    const { accounts, rotate, selectedId } = store.state()
+    const { accounts, rotate, selectedId, strategy } = store.state()
     const pin = /^quwork\/(acc-(?:legacy|[a-f0-9]{12}))\/(.+)$/.exec(body.model)
     const modelId = pin ? 'quwork/' + pin[2] : body.model
     const candidates = accounts.filter(a => a.enabled && (pin ? pin[1] === a.id : rotate || a.id === selectedId))
     if (!candidates.length) throw failure(401, store.error() || '请先连接并启用对应的 QuWork 账号。')
     const rotating = !pin && rotate
     const start = rotating ? cursor++ % candidates.length : 0
+    const ordered = [...candidates.slice(start), ...candidates.slice(0, start)]
+    const targets = rotating ? await rewards.prioritize(ordered, strategy, signal) : ordered
     let lastError, cooling = false
-    for (let i = 0; i < candidates.length; i++) {
+    for (const account of targets) {
       signal?.throwIfAborted()
-      const account = candidates[(start + i) % candidates.length]
       const info = runtime(account)
       if (rotating && info.until > Date.now()) { cooling = true; continue }
       try {
@@ -180,6 +181,7 @@ export function createQuwork (dir, request = fetch, vault = createVault(dir)) {
           headers['x-api-key'] = account.llmToken
         }
         if (lastError) failovers++
+        onAccount?.(account.id)
         info.lastUsedAt = Date.now()
         const response = await send(modelsUrl + route, account.llmToken, {
           method: 'POST', headers, signal, body: JSON.stringify({ ...body, model: selected.raw_id })

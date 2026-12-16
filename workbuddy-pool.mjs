@@ -5,7 +5,7 @@ export function createWorkbuddyPool ({ credentials, refresh, send }) {
   const activity = new Map()
   const failovers = new Map()
 
-  async function request (region, body, signal, pinnedId = '') {
+  async function request (region, body, signal, pinnedId = '', onAccount) {
     const accounts = credentials(region, pinnedId)
     if (!accounts.length) throw Object.assign(new Error(`no WorkBuddy sign-in found for the ${region} region`), { status: 401 })
     const start = pinnedId ? 0 : (cursors.get(region) || 0) % accounts.length
@@ -14,6 +14,7 @@ export function createWorkbuddyPool ({ credentials, refresh, send }) {
     for (let offset = 0; offset < accounts.length; offset++) {
       const account = accounts[(start + offset) % accounts.length]
       const id = account.file || account.id
+      onAccount?.(account)
       try {
         const response = await send(await refresh(account), body, signal)
         activity.set(id, { at: Date.now(), status: response.statusCode })
