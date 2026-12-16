@@ -2004,13 +2004,15 @@ const server = http.createServer((req, res) => {
     if (!isLoopback(req) || (origin && !allowedOrigins.has(origin))) { writeJson(res, 403, { error: 'Local access only.' }); return }
     if (route.startsWith('/admin/quwork/')) {
       const handle = async () => {
-        if (route === '/admin/quwork/credits' && req.method === 'GET') return quwork.credits()
-        if (route === '/admin/quwork/account' && req.method === 'POST') {
+        if (route === '/admin/quwork/credits' && req.method === 'GET') return quwork.credits(url.searchParams.get('id'))
+        if (req.method === 'POST' && ['/admin/quwork/account', '/admin/quwork/settings', '/admin/quwork/checkin'].includes(route)) {
           let input
           try { input = JSON.parse(await readBody(req)) } catch { throw Object.assign(new Error('无效的账号数据。'), { status: 400 }) }
-          await quwork.connect(input)
+          if (route === '/admin/quwork/checkin') return quwork.checkin(input?.id)
+          if (route === '/admin/quwork/settings') await quwork.configure(input)
+          else await quwork.connect(input)
         } else if (route === '/admin/quwork/account' && req.method === 'DELETE') {
-          await quwork.remove()
+          await quwork.remove(url.searchParams.get('id'))
         } else if (route !== '/admin/quwork/status' || req.method !== 'GET') {
           throw Object.assign(new Error('未知的 QuWork 管理请求。'), { status: 404 })
         }
@@ -2376,6 +2378,9 @@ const server = http.createServer((req, res) => {
 })
 
 server.listen(CONFIG.port, CONFIG.host, () => {
+  const maintainQuwork = () => quwork.maintain().catch(() => log('QuWork 账号维护失败，将在下次检查时重试。'))
+  maintainQuwork()
+  setInterval(maintainQuwork, 60000).unref()
   const creds = credentials()
   log(`PrivateServe listening on http://${CONFIG.host}:${CONFIG.port}`)
   startFreeLlm().catch(error => { freeLlm.error = error.message; log(`Free-LLM Router failed: ${error.message}`) })

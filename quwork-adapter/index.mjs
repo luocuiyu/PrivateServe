@@ -1,7 +1,9 @@
 import { createVault } from './vault.mjs'
 
+import { createAccounts, sessionOf } from './accounts.mjs'
+import { createRewards, today } from './rewards.mjs'
+
 const modelsUrl = 'https://llm.quwork.cn/v1'
-const accountUrl = 'https://llm.rrzu.com/api/user/self'
 const ttl = 10 * 60 * 1000
 const messages = {
   401: 'QuWork 凭据已失效，请重新登录或更换令牌。',
@@ -13,12 +15,7 @@ const messages = {
 function failure (status, message) {
   return Object.assign(new Error(message || messages[status] || 'QuWork 请求失败，HTTP ' + status), { status })
 }
-function token (value) {
-  if (typeof value !== 'string' || !/^[!-~]{1,8192}$/.test(value.trim())) {
-    throw failure(400, '请提供有效的 QuWork 令牌。')
-  }
-  return value.trim()
-}
+
 function number (value) {
   if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null
   return Number.isFinite(Number(value)) ? Number(value) : null
@@ -47,10 +44,7 @@ export function normalizeModels (data) {
 }
 
 export function createQuwork (dir, request = fetch, vault = createVault(dir)) {
-  let current, loadError, saving = false
-  const ready = vault.load().then(saved => {
-    if (saved) current = { llmToken: token(saved.llmToken), accessToken: saved.accessToken && token(saved.accessToken) }
-  }).catch(() => { loadError = '无法读取 QuWork 凭据，请重新登录或移除账号。' })
+
 
   async function send (url, key, options = {}) {
     const headers = { Authorization: 'Bearer ' + key, ...options.headers }
@@ -68,92 +62,142 @@ export function createQuwork (dir, request = fetch, vault = createVault(dir)) {
     return result
   }
 
-  async function refresh (account) {
-    if (!account.pending) {
-      account.pending = (async () => {
-        const response = await send(modelsUrl + '/models', account.llmToken)
-        const models = normalizeModels((await response.json().catch(() => null))?.data)
-        if (!models.length) throw failure(502, 'QuWork 未返回可用的对话模型。')
-        account.models = models
-        account.at = Date.now()
-        account.error = null
-      })().catch(error => {
-        account.error = error.message
-        throw error
-      }).finally(() => { account.pending = null })
+  const store = createAccounts(vault)
+  const rewards = createRewards(store, send)
+  const cache = new Map()
+  let cursor = 0, failovers = 0
+
+  function runtime (account) {
+    if (cache.get(account.id)?.key !== account.llmToken) cache.set(account.id, { key: account.llmToken })
+    return cache.get(account.id)
+  }
+
+  async function discover (key) {
+    const response = await send(modelsUrl + '/models', key)
+    const models = normalizeModels((await response.json().catch(() => null))?.data)
+    if (!models.length) throw failure(502, 'QuWork 未返回可用的对话模型。')
+    return models
+  }
+
+  async function connect (input) {
+    await store.ready
+    const session = sessionOf(input)
+    const models = await discover(session.llmToken)
+    const id = await store.upsert(session, input.name)
+    cache.set(id, { key: session.llmToken, models, at: Date.now() })
+    rewards.forget(id)
+    return id
+  }
+
+  async function remove (id) {
+    await store.ready
+    const target = id || store.state().accounts[0]?.id
+    await store.remove(id)
+    cache.delete(target)
+    rewards.forget(target)
+  }
+
+  async function modelsFor (account, force = false) {
+    const info = runtime(account)
+    if (!info.pending && (force || !info.at || Date.now() - info.at >= ttl)) {
+      info.pending = discover(account.llmToken).then(models => {
+        Object.assign(info, { models, at: Date.now(), error: null })
+      }).catch(error => {
+        info.error = error.message
+        if (!info.models) throw error
+      }).finally(() => { info.pending = null })
     }
-    await account.pending
+    await info.pending
+    return info.models
   }
 
   async function catalog (force = false) {
-    await ready
-    const account = current
-    if (!account) return []
-    if (force || !account.at || Date.now() - account.at >= ttl) {
-      await refresh(account).catch(() => {}) // Keep the last working catalog on a temporary outage.
-    }
-    return current?.models || []
-  }
-
-  async function change (input) {
-    await ready
-    if (saving) throw failure(409, 'QuWork 账号正在更新，请稍后再试。')
-    saving = true
-    try {
-      if (input === null) {
-        await vault.clear()
-        current = null
-      } else {
-        const session = { llmToken: token(input?.llmToken) }
-        if (input.accessToken) session.accessToken = token(input.accessToken)
-        const next = { ...session }
-        await refresh(next)
-        await vault.save(session)
-        current = next
+    await store.ready
+    const state = store.state()
+    const enabled = state.accounts.filter(a => a.enabled)
+    const lists = await Promise.all(enabled.map(a => modelsFor(a, force).catch(() => [])))
+    const generic = new Map(), pinned = []
+    enabled.forEach((account, i) => {
+      if (!store.state().accounts.some(a => a.enabled && a.id === account.id && a.llmToken === account.llmToken)) return
+      for (const model of lists[i]) {
+        if (state.rotate || account.id === state.selectedId) generic.set(model.id, model)
+        const id = 'quwork/' + account.id + '/' + model.raw_id
+        if (state.accounts.length > 1 && id.length <= 150) {
+          pinned.push({ ...model, id, display_name: '【' + account.name + '】' + model.display_name })
+        }
       }
-      loadError = null
-    } finally { saving = false }
+    })
+    return [...generic.values(), ...pinned]
   }
 
   async function status () {
-    await ready
+    await store.ready
+    const state = store.state()
+    const accounts = state.accounts.map(account => {
+      const { id, name, enabled, reward } = account
+      const info = runtime(account)
+      return {
+        id, name, enabled, creditsAvailable: Boolean(account.accessToken),
+        models: info.models?.length || 0, message: info.error || rewards.problem(id) || null,
+        lastStatus: info.lastStatus || null, lastUsedAt: info.lastUsedAt || null,
+        coolingUntil: info.until > Date.now() ? info.until : null,
+        reward: reward?.day === today() ? reward : null
+      }
+    })
+    const selected = accounts.find(a => a.id === state.selectedId)
     return {
-      configured: Boolean(current), persistent: vault.persistent,
-      creditsAvailable: Boolean(current?.accessToken), models: current?.models?.length || 0,
-      message: loadError || current?.error || null
-    }
-  }
-
-  async function credits () {
-    await ready
-    const account = current
-    if (!account?.accessToken) throw failure(400, '查询积分需要网页登录，单独的模型令牌仅用于调用模型。')
-    const response = await send(accountUrl, account.accessToken)
-    const payload = await response.json().catch(() => null)
-    const points = payload?.data?.points_entitlement
-    if (current !== account || !points || payload.success === false) throw failure(502, '积分暂不可用，请刷新或重新登录。')
-    return {
-      total: number(points.total_points), permanent: number(points.permanent_points),
-      limited: number(points.limited_points), subscription: number(points.active_subscription?.remaining_points)
+      accounts, selectedId: state.selectedId, rotate: state.rotate, autoCheckin: state.autoCheckin, failovers,
+      configured: accounts.length > 0, persistent: vault.persistent,
+      creditsAvailable: Boolean(selected?.creditsAvailable), models: selected?.models || 0,
+      message: store.error()
     }
   }
 
   async function forward (route, body, signal, version) {
     if (!['/chat/completions', '/messages', '/responses'].includes(route)) throw failure(400, '不支持的协议。')
-    await ready
-    const account = current
-    if (!account) throw failure(401, loadError || '请先在来源与账号中连接 QuWork。')
-    const selected = (await catalog()).find(item => item.id === body.model)
-    if (account !== current) throw failure(409, 'QuWork 账号已更换，请重试。')
-    if (!selected) throw failure(400, account.error || '请刷新目录并选择有效的 QuWork 对话模型。')
-    const headers = { 'Content-Type': 'application/json', Accept: body.stream ? 'text/event-stream' : 'application/json' }
-    if (route === '/messages') {
-      headers['anthropic-version'] = version || '2023-06-01'
-      headers['x-api-key'] = account.llmToken
+    await store.ready
+    const { accounts, rotate, selectedId } = store.state()
+    const pin = /^quwork\/(acc-(?:legacy|[a-f0-9]{12}))\/(.+)$/.exec(body.model)
+    const modelId = pin ? 'quwork/' + pin[2] : body.model
+    const candidates = accounts.filter(a => a.enabled && (pin ? pin[1] === a.id : rotate || a.id === selectedId))
+    if (!candidates.length) throw failure(401, store.error() || '请先连接并启用对应的 QuWork 账号。')
+    const rotating = !pin && rotate
+    const start = rotating ? cursor++ % candidates.length : 0
+    let lastError, cooling = false
+    for (let i = 0; i < candidates.length; i++) {
+      signal?.throwIfAborted()
+      const account = candidates[(start + i) % candidates.length]
+      const info = runtime(account)
+      if (rotating && info.until > Date.now()) { cooling = true; continue }
+      try {
+        const selected = (await modelsFor(account)).find(model => model.id === modelId)
+        if (!selected) continue
+        signal?.throwIfAborted()
+        if (!store.state().accounts.some(a => a.id === account.id && a.enabled && a.llmToken === account.llmToken)) continue
+        const headers = { 'Content-Type': 'application/json', Accept: body.stream ? 'text/event-stream' : 'application/json' }
+        if (route === '/messages') {
+          headers['anthropic-version'] = version || '2023-06-01'
+          headers['x-api-key'] = account.llmToken
+        }
+        if (lastError) failovers++
+        info.lastUsedAt = Date.now()
+        const response = await send(modelsUrl + route, account.llmToken, {
+          method: 'POST', headers, signal, body: JSON.stringify({ ...body, model: selected.raw_id })
+        })
+        info.lastStatus = response.status
+        info.until = 0
+        return response // Once headers arrive the stream belongs to this account.
+      } catch (error) {
+        signal?.throwIfAborted()
+        info.lastStatus = error.status || 502
+        if (!rotating || ![401, 402, 403, 429, 500, 502, 503, 504].includes(error.status)) throw error
+        info.until = Date.now() + ([401, 402, 403].includes(error.status) ? 300000 : 60000)
+        lastError = error
+      }
     }
-    return send(modelsUrl + route, account.llmToken, {
-      method: 'POST', headers, signal, body: JSON.stringify({ ...body, model: selected.raw_id })
-    })
+    if (lastError) throw lastError
+    if (cooling) throw failure(429, '可用的 QuWork 账号正在冷却，请稍后重试。')
+    throw failure(400, '该模型不在可用账号的目录中，请刷新目录。')
   }
 
   async function test (model) {
@@ -166,5 +210,12 @@ export function createQuwork (dir, request = fetch, vault = createVault(dir)) {
     return { ok: true, model, region: 'quwork', latencyMs: Date.now() - start, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
   }
 
-  return { status, catalog, credits, forward, test, connect: input => change(input || {}), remove: () => change(null) }
+  return {
+    status, catalog, forward, test, connect, remove, configure: store.configure,
+    credits: rewards.credits, maintain: rewards.maintain,
+    async checkin (id) {
+      await store.ready
+      return id === 'all' ? rewards.checkAll() : rewards.checkin(id)
+    }
+  }
 }

@@ -44,7 +44,9 @@ test('QuWork isolates credit and inference tokens and retains the previous accou
   await client.connect(session)
   assert.deepEqual(await client.credits(), { total: 18.25, permanent: 10, limited: 0, subscription: 8.25 })
   await assert.rejects(client.connect({ llmToken: 'bad-token' }), { status: 403 })
-  assert.deepEqual(saved, session)
+  assert.equal(saved.accounts.length, 1)
+  assert.equal(saved.accounts[0].llmToken, session.llmToken)
+  assert.equal(saved.accounts[0].accessToken, session.accessToken)
   fail = true
   await assert.rejects(client.credits(), { status: 401 })
   assert.equal((await client.test(model)).reply, 'OK')
@@ -64,6 +66,106 @@ test('Windows credential storage survives restart without writing a plain token'
   assert.deepEqual(await createVault(dir).load(), session)
   await createVault(dir).clear()
   assert.equal(await createVault(dir).load(), null)
+})
+
+function memoryVault (data) {
+  return {
+    load: async () => structuredClone(data),
+    save: async value => { data = structuredClone(value) },
+    clear: async () => { data = null }
+  }
+}
+
+const catalog = () => Response.json({ data: [{ id: 'example/chat' }] })
+
+test('migration, deduplication, fixed IDs, rotation, failure cooldown and selection persist', async () => {
+  const vault = memoryVault(session)
+  const seen = []
+  let reject = false
+  const request = async (url, { headers }) => {
+    if (url.endsWith('/models')) return catalog()
+    seen.push(headers.Authorization)
+    if (reject && headers.Authorization.endsWith('model-token')) return new Response(null, { status: 429 })
+    return Response.json({ ok: true })
+  }
+  const client = createQuwork('', request, vault)
+  const call = (id = model) => client.forward('/responses', { model: id })
+  const first = (await client.status()).selectedId
+  assert.equal(await client.connect(session), first)
+  const second = await client.connect({ llmToken: 'second' })
+  assert.equal((await client.status()).accounts.length, 2)
+  assert.ok((await client.catalog()).some(item => item.id === 'quwork/' + second + '/example/chat'))
+  await client.configure({ action: 'rotate', value: true })
+  await call()
+  await call()
+  assert.deepEqual(seen, ['Bearer model-token', 'Bearer second'])
+  reject = true
+  await call()
+  assert.equal((await client.status()).failovers, 1)
+  await call()
+  await call()
+  assert.deepEqual(seen.slice(-4), ['Bearer model-token', 'Bearer second', 'Bearer second', 'Bearer second'])
+  await assert.rejects(call('quwork/' + first + '/example/chat'), { status: 429 })
+  await client.configure({ action: 'select', id: second })
+  await client.configure({ action: 'rename', id: second, value: '备用' })
+  await client.configure({ action: 'enabled', id: first, value: false })
+  const restored = createQuwork('', request, vault)
+  const status = await restored.status()
+  assert.equal(status.selectedId, second)
+  assert.equal(status.rotate, false)
+  assert.equal(status.accounts[1].name, '备用')
+  await assert.rejects(restored.forward('/responses', { model: 'quwork/' + first + '/example/chat' }), { status: 401 })
+  await restored.remove(second)
+  assert.deepEqual(await restored.catalog(), [])
+})
+
+test('account renewal is shared, stored and never replaces the model credential', async () => {
+  const vault = memoryVault(session)
+  let refreshes = 0
+  const request = async (url, { headers }) => {
+    if (url.endsWith('/refresh')) {
+      refreshes++
+      return Response.json({ data: { token: 'new-account', expire: Math.floor(Date.now()/1000)+7200 } })
+    }
+    if (url.endsWith('/self')) return headers.Authorization === 'Bearer new-account'
+      ? Response.json({ data: { points_entitlement: { total_points: '23.5' } } })
+      : new Response(null, { status: 401 })
+    return catalog()
+  }
+  const client = createQuwork('', request, vault)
+  await Promise.all([client.credits(), client.credits()])
+  assert.equal((await createQuwork('', request, vault).credits()).total, 23.5)
+  assert.equal(refreshes, 1)
+  assert.equal((await vault.load()).accounts[0].llmToken, session.llmToken)
+})
+
+test('check-in is opt-in, skips ineligible accounts and never repeats an uncertain POST', async () => {
+  for (const outcome of ['blocked', 'unknown', 'done']) {
+    const vault = memoryVault(session)
+    let posts = 0
+    const request = async (url, options) => {
+      if (url.endsWith('/models')) return catalog()
+      if (url.endsWith('/status')) return Response.json({ data: { can_claim: true, wechat_required: outcome === 'blocked' } })
+      if (url.endsWith('/claim') && options.method === 'POST') {
+        posts++
+        if (outcome === 'unknown') throw Error('offline')
+        return Response.json({ data: { granted: true, points: 10 } })
+      }
+      throw Error('unexpected request')
+    }
+    const client = createQuwork('', request, vault)
+    await client.connect({ llmToken: 'manual' })
+    await client.maintain()
+    assert.equal(posts, 0)
+    await client.configure({ action: 'autoCheckin', value: true })
+    await Promise.all([client.maintain(), client.checkin('all')])
+    const restarted = createQuwork('', request, vault)
+    await restarted.maintain()
+    const results = await restarted.checkin('all')
+    assert.equal(results.length, 1)
+    assert.equal(results[0].state, outcome)
+    assert.equal(posts, outcome === 'blocked' ? 0 : 1)
+  }
 })
 
 // Inject the mock only in the test process. Production endpoints stay fixed.

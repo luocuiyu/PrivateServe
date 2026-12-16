@@ -38,13 +38,14 @@ async function login (parent, gateway) {
           const consent = await dialog.showMessageBox(win, {
             type: 'question', title: '连接 QuWork', buttons: ['授权并保存', '取消'], cancelId: 1,
             message: '将本次登录的模型令牌和积分查询凭据保存到 PrivateServe？',
-            detail: '用于转发模型请求和查询积分。将替换已连接的 QuWork 账号，凭据由当前 Windows 用户加密保存。'
+            detail: '用于调用模型、查询积分及按设置签到。相同账号会更新登录状态，其他账号保留。凭据由当前 Windows 用户加密保存。'
           })
           if (consent.response !== 0 || win.isDestroyed()) return
           const auth = await page.executeJavaScriptInIsolatedWorld(1001, [{ code: `(() => {
             if (location.origin !== 'https://quwork.cn') return null
             const session = JSON.parse(localStorage.getItem('quwork-chat-auth') || 'null')?.session
-            return session && { llmToken: session.llmToken, accessToken: session.accessToken }
+            return session && { llmToken: session.llmToken, accessToken: session.accessToken,
+              userId: session.user?.id, expiresAt: session.expiresAt }
           })()` }])
           if (!auth?.llmToken) throw Error('没有可用的模型令牌，请确认已完成登录并开通模型服务。')
           win.setClosable(false)
