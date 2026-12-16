@@ -181,8 +181,17 @@
     </section>
 
     <section class="view settings-view" id="settings" aria-labelledby="settings-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">应用 / 个性化</p><h1 id="settings-title">界面设置</h1><p class="lead">调整阅读字体与界面大小，修改后立即生效。</p></div></div>
-      <section class="block settings-panel"><div class="block-head"><h2>文字与缩放</h2><span class="block-note">仅保存在这台电脑</span></div><div class="settings-fields"><label>字体样式<select id="setting-font"><option value="system">系统默认</option><option value="yahei">微软雅黑</option><option value="dengxian">等线</option><option value="songti">宋体</option></select></label><label>界面字号<select id="setting-scale"><option value="100">标准 · 100%</option><option value="110">稍大 · 110%</option><option value="120">舒适 · 120%</option><option value="130">大字 · 130%</option><option value="140">特大 · 140%</option></select></label></div><div class="settings-preview"><span>预览效果</span><strong>你的模型，就位啦。</strong><p>这是一段预览文字：分组模型可以用 <code>pool/coding</code> 直接调用。</p></div><div class="settings-actions"><button class="button" id="setting-reset" type="button">恢复默认</button><span id="setting-status" role="status" aria-live="polite">设置会自动保存</span></div></section>
+      <div class="page-head"><div class="page-head-text"><p class="overline">应用 / 个性化</p><h1 id="settings-title">界面设置</h1><p class="lead">修改后立即生效，设置保存在这台电脑上。</p></div></div>
+      <section class="block settings-panel close-panel" id="close-panel" hidden>
+        <div class="block-head"><h2>窗口行为</h2><span role="status" id="close-feedback" class="block-note"></span></div>
+        <label for="close-action">点击右上角 × 时</label>
+        <select id="close-action" aria-describedby="close-detail" disabled>
+          <option value="exit">退出程序</option>
+          <option value="tray">最小化到托盘</option>
+        </select>
+        <p class="hint" id="close-detail"></p>
+      </section>
+      <section class="block settings-panel"><div class="block-head"><h2>文字与缩放</h2><span class="block-note">仅保存在这台电脑</span></div><div class="settings-fields"><label>字体样式<select id="setting-font"><option value="system">系统默认</option><option value="yahei">微软雅黑</option><option value="dengxian">等线</option><option value="songti">宋体</option></select></label><label>界面字号<select id="setting-scale"><option value="100">标准 · 100%</option><option value="110">稍大 · 110%</option><option value="120">舒适 · 120%</option><option value="130">大字 · 130%</option><option value="140">特大 · 140%</option></select></label></div><div class="settings-preview"><span>预览效果</span><strong>你的模型，就位啦。</strong><p>这是一段预览文字：分组模型可以用 <code>pool/coding</code> 直接调用。</p></div><div class="settings-actions"><button class="button" id="setting-reset" type="button">恢复文字与缩放</button><span id="setting-status" role="status" aria-live="polite">设置会自动保存</span></div></section>
     </section>
 
     <section class="view guide-view" id="guide" aria-labelledby="guide-title" hidden>
@@ -224,6 +233,27 @@
     const displayFonts={system:'"Microsoft YaHei UI", "Segoe UI Variable Text", "Segoe UI", sans-serif',yahei:'"Microsoft YaHei UI", "Microsoft YaHei", sans-serif',dengxian:'"DengXian", "Microsoft YaHei UI", sans-serif',songti:'"SimSun", "Songti SC", serif'}
     const displayKey='private-serve-display-v1'
     function applyDisplaySettings(settings){const font=Object.hasOwn(displayFonts,settings?.font)?settings.font:'system',scale=[100,110,120,130,140].includes(Number(settings?.scale))?Number(settings.scale):120;document.documentElement.style.setProperty('--app-font-family',displayFonts[font]);document.body.style.zoom=`${scale}%`;document.documentElement.style.setProperty('--screen-height',`${10000/scale}vh`);$('setting-font').value=font;$('setting-scale').value=String(scale);return {font,scale}}
+    if (window.desktop?.closeAction) {
+      $('close-panel').hidden = false
+      const select = $('close-action')
+      let saved
+      async function setCloseAction(action) {
+        select.disabled = true
+        try {
+          saved = await window.desktop.closeAction(action)
+          select.value = saved
+          $('close-feedback').textContent = action ? '已自动保存' : ''
+          $('close-detail').textContent = saved === 'tray'
+            ? '窗口隐藏后，网关和 CC Switch 继续运行。双击托盘图标恢复，右键可彻底退出。'
+            : '关闭 PrivateServe 和 CC Switch，并停止由本程序启动的本机网关。'
+        } catch {
+          if (saved) select.value = saved
+          $('close-feedback').textContent = saved ? '保存失败，已保留上次设置' : '读取失败，请重新打开应用'
+        } finally { select.disabled = !saved }
+      }
+      select.onchange = () => setCloseAction(select.value)
+      setCloseAction()
+    }
     let displaySettings
     try{displaySettings=applyDisplaySettings(JSON.parse(localStorage.getItem(displayKey)||'{}'))}catch{displaySettings=applyDisplaySettings({})}
     function saveDisplaySettings(){displaySettings=applyDisplaySettings({font:$('setting-font').value,scale:$('setting-scale').value});try{localStorage.setItem(displayKey,JSON.stringify(displaySettings));$('setting-status').textContent='已自动保存'}catch{$('setting-status').textContent='当前环境无法保存设置'}}

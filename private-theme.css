@@ -320,6 +320,12 @@ a.dashboard-stat small { color: var(--accent-ink); }
 #edit-dialog::backdrop { background: #11172466; }
 #edit-dialog :is(input,textarea) { width: 100%; margin: 16px 0; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; resize: vertical; }
 
+.close-panel { margin-bottom: 14px; }
+.close-panel label { display: inline-block; margin-right: 20px; color: var(--ink-2); font-weight: 600; }
+.close-panel select { width: min(220px,100%); min-height: 39px; padding: 0 12px; font-size: 12px; background: white; border-color: var(--rule); }
+.close-panel .hint { margin: 12px 0 0; color: var(--ink-2); }
+#close-feedback { font-size: 11px; }
+
 /* CC Switch */
 .cc-bar, .cc-tabs { display: flex; align-items: center; gap: 12px; }
 .cc-bar { margin-bottom: 15px; flex-wrap: wrap; }

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const path = require('node:path')
+const fs = require('node:fs')
 const http = require('node:http')
 const { autoUpdater } = require('electron-updater')
 
@@ -12,6 +13,28 @@ let ownsServer = false
 let tray
 let isQuitting = false
 let exitPending = false
+let closeAction = 'exit'
+let trayHintShown = false
+const closeActionFile = path.join(app.getPath('userData'), 'window-close.json')
+
+function loadCloseAction() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(closeActionFile, 'utf8'))
+    if (saved.action === 'tray') closeAction = 'tray'
+  } catch { /* First launch or unreadable preferences use the exit default. */ }
+}
+
+ipcMain.handle('window:close-action', (event, action) => {
+  if (!window || event.senderFrame !== window.webContents.mainFrame ||
+      new URL(event.senderFrame.url).origin !== new URL(url).origin) throw Error('仅限本机控制台')
+  if (action === undefined) return closeAction
+  if (!['exit','tray'].includes(action)) throw Error('不支持的关闭方式')
+  const temp = closeActionFile + '.tmp'
+  fs.writeFileSync(temp, JSON.stringify({action}), 'utf8')
+  fs.renameSync(temp, closeActionFile)
+  closeAction = action
+  return closeAction
+})
 
 function showWindow() {
   if (!window || window.isDestroyed()) createWindow()
@@ -81,7 +104,15 @@ function createWindow() {
   window.on('close', event => {
     if (isQuitting) return
     event.preventDefault()
-    quitTogether()
+    if (exitPending) return
+    if (closeAction === 'exit' || !tray) return quitTogether()
+    window.hide()
+    if (!trayHintShown) {
+      trayHintShown = true
+      try {
+        tray.displayBalloon({title:'PrivateServe 已最小化到托盘', content:'本机网关和 CC Switch 仍在运行。双击托盘图标恢复窗口。'})
+      } catch { /* System notifications can be disabled. */ }
+    }
   })
   manager.start().catch(() => { /* The embedded page provides retry and diagnostic text. */ })
   window.webContents.setWindowOpenHandler(({ url: target }) => {
@@ -141,7 +172,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', showWindow)
   app.whenReady().then(async () => {
-    try { await startServer(); createTray(); createWindow() }
+    try { loadCloseAction(); await startServer(); createTray(); createWindow() }
     catch (error) { require('electron').dialog.showErrorBox('启动失败', error.message); app.quit() }
   })
   app.on('activate', showWindow)
