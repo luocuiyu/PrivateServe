@@ -4,7 +4,9 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
-## 更多账号（开发版）
+## v0.13.0
+
+### 更多账号与模型路由
 
 进入「来源与账号 → 更多账号」，选择平台和地区并点击「登录」。在官方授权页核对设备码，确认后回到 PrivateServe。授权只用于当前平台和地区。Windows 使用当前用户的 DPAPI 加密保存账号记录，其他系统仅在本次运行期间有效。
 
@@ -23,7 +25,7 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 - 「刷新光子」更新[光子余额](https://bohrium-doc.dp.tech/docs/bohrctl/billing/)和候选模型。候选模型来自 `bohr models list`，目录为空或无权访问时使用[官方聊天默认模型](https://bohrium-doc.dp.tech/docs/bohrctl/chat/) `bohrium-cn/gpt-5-nano`。目录可见不保证账号拥有调用权限。
 - 使用本机 `/v1/chat/completions` 或转换后的 `/v1/messages` 发送文本。网关通过官方 CLI 调用聊天接口并指定使用光子，测试和调用可能消耗光子。请求体临时保存在账号目录，调用结束后删除。暂不支持图片、工具和 Responses。流式客户端在完整答案生成后一次收到文本。
 
-玻尔已验证设备码申请、等待和取消。登录后的账号、余额、模型与对话流程已通过模拟测试，尚未用真实账号验证。讯飞星辰和小浣熊尚未接入独立登录。
+玻尔已验证设备码申请、等待和取消。以上新增来源登录后的账号、余额、模型与对话流程已通过模拟测试，尚未用真实账号逐一验证。讯飞星辰和小浣熊尚未接入独立登录。
 
 原「模型平台」标签和手动配置页已移除。原有配置和模型 ID 继续有效。在「更多账号」底部展开「旧版配置」可停用或移除旧连接。没有旧配置时不显示此项。
 
