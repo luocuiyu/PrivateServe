@@ -106,5 +106,8 @@ export function createSourcePoolRouter (send, compatible = (model, protocol) => 
   }
 
   route.status = () => last
+  route.cooldowns = () => Array.from(cooldowns, ([key, until]) => ({
+    protocol: key.split(':', 1)[0], model: key.slice(key.indexOf(':') + 1), until
+  })).filter(item => item.until > Date.now())
   return route
 }

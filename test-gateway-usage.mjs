@@ -41,8 +41,13 @@ test('usage survives a restart, does not store content, counts a pool only once'
   history.observe({ headers: {} }, res, 'chat', 'pool/auto')
   res.trace.model = 'quwork/test'
   res.trace.attempts = 2
+  const [live] = history.live()
+  assert.equal(live.model, 'quwork/test')
+  assert.equal(live.attempts, 2)
+  assert.deepEqual(Object.keys(live).sort(), ['attempts', 'model', 'protocol', 'started'])
   res.end(JSON.stringify({ choices: [{ message: { content: 'private content' } }], usage: { prompt_tokens: 23, completion_tokens: 7 } }))
   res.emit('close')
+  assert.deepEqual(history.live(), [])
   const { rows } = createUsage(home).history()
   assert.equal(rows.length, 1)
   assert.equal(rows[0].pool, 'pool/auto')
@@ -80,8 +85,10 @@ test('adaptive routing temporarily demotes failed members per protocol, keeping 
   const models = ['quwork/x', 'free-llm/y']
   const request = { protocol: 'responses', adaptive: true }
   assert.equal((await router(models, 'priority', request)).model, 'free-llm/y')
+  assert.deepEqual(router.cooldowns().map(c => [c.protocol, c.model]), [['responses', 'quwork/x']])
   rateLimited = false
   assert.equal((await router(models, 'priority', request)).model, 'free-llm/y')
   assert.equal((await router(models, 'priority', { protocol: 'chat', adaptive: true })).model, 'quwork/x')
   assert.equal((await router(['quwork/x'], 'priority', request)).model, 'quwork/x')
+  assert.deepEqual(router.cooldowns(), [])
 })

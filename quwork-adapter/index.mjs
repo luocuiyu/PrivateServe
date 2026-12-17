@@ -37,6 +37,7 @@ export function normalizeModels (data) {
       created_at: new Date(0).toISOString(),
       max_input: number(item.context_length) || 0, max_output: number(item.max_tokens) || 0,
       credit_multiplier: number(item.credit_multiplier),
+      reasoning: tags.some(tag => tag === 'reasoning' || tag === 'thinking') || null,
       images: tags.includes('vision') || null, tool_call: tags.includes('tools') || null
     })
   }

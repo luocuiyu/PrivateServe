@@ -14,15 +14,31 @@ const model = 'quwork/example/chat'
 const session = { llmToken: 'model-token', accessToken: 'account-token' }
 
 test('QuWork keeps chat IDs and unknown prices, skips duplicates and non-chat models', () => {
-  const list = normalizeModels([{ id: 'example/chat' }, { id: 'example/chat', ability_tags: ['vision'] },
+  const list = normalizeModels([{ id: 'example/chat' }, { id: 'example/chat', ability_tags: ['vision', 'reasoning'] },
     { id: 'picture', ability_tags: ['image'] }, { id: 'text-embedding-3' }, { id: 'bad id' }])
   assert.equal(list.length, 1)
   assert.equal(list[0].id, model)
   assert.equal(list[0].images, true)
+  assert.equal(list[0].reasoning, true)
   assert.equal(list[0].credit_multiplier, null)
   assert.equal(cc.provider('codex', model).apiFormat, 'openai_responses')
   assert.equal(cc.provider('claude', model).apiFormat, 'anthropic')
   assert.equal(cc.provider('opencode', model).apiFormat, 'openai_chat')
+})
+
+test('QuWork exposes separate verified expirations without counting permanent points', async () => {
+  const soon = Date.now() + 3600000
+  const later = soon + 90000000
+  const client = createQuwork('', async url => url.endsWith('/models') ? catalog() : Response.json({
+    data: { points_entitlement: {
+      total_points: 123, permanent_points: 100, limited_points: 10, limited_points_expires_at: later,
+      active_subscription: { remaining_points: 13, expires_at: soon }
+    } }
+  }), memoryVault())
+  await client.connect(session)
+  const balance = await client.credits()
+  assert.equal(balance.expiresAt, soon)
+  assert.deepEqual(balance.expiring, [{ type: 'subscription', amount: 13, at: soon }, { type: 'limited', amount: 10, at: later }])
 })
 
 test('QuWork isolates credit and inference tokens and retains the previous account on failure', async () => {

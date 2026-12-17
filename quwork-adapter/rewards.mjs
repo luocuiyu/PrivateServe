@@ -82,12 +82,12 @@ export function createRewards (store, send) {
     const points = data.points_entitlement
     if (!points) throw failure(502, '暂未获取到积分。')
     const value = n => n != null && String(n).trim() && Number.isFinite(Number(n)) ? Number(n) : null
-    const dates = [
-      Number(points.limited_points) > 0 && expiry(points.limited_points_expires_at),
-      Number(points.active_subscription?.remaining_points) > 0 && expiry(points.active_subscription.expires_at)
-    ].filter(Boolean)
+    const expiring = [
+      { type: 'limited', amount: value(points.limited_points), at: expiry(points.limited_points_expires_at) },
+      { type: 'subscription', amount: value(points.active_subscription?.remaining_points), at: expiry(points.active_subscription?.expires_at) }
+    ].filter(entry => entry.amount > 0 && entry.at).sort((a, b) => a.at - b.at)
     return {
-      expiresAt: dates.length ? Math.min(...dates) : null,
+      expiresAt: expiring[0]?.at ?? null, ...(expiring.length ? { expiring } : {}),
       total: value(points.total_points), permanent: value(points.permanent_points),
       limited: value(points.limited_points), subscription: value(points.active_subscription?.remaining_points)
     }

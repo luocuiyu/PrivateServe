@@ -139,6 +139,13 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
     await new Promise(resolve => setTimeout(resolve, 100))
   }
   const model = 'astudio/astro'
+  for (const file of ['workspace.js', 'workspace-data.js']) {
+    const script = await call('/' + file)
+    assert.equal(script.status, 200)
+    assert.match(script.headers.get('content-type'), /javascript/)
+    assert.match(await script.text(), /ConsoleData/)
+  }
+  assert.deepEqual(await (await call('/admin/usage/live')).json(), { active: [], cooldowns: [], last: null })
   assert.equal((await call('/v1/responses', { model })).status, 401)
   for (const id of ['astudio', 'raccoon', 'minimax']) {
     const response = await call('/admin/platforms', { id, ...config })

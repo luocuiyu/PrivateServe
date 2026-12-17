@@ -78,6 +78,8 @@
           "workbuddy-pool.mjs",
           "source-pool.mjs",
           "gateway-usage.mjs",
+          "workspace-data.js",
+          "workspace.js",
           "external-upstreams.mjs",
           "index.html",
           "ui.css",

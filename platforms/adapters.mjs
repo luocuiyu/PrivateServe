@@ -26,6 +26,7 @@ function model (id, data, routes) {
     max_output: number(limits.max_output_tokens ?? data.max_tokens) || 0,
     credit_multiplier: number(data.billing_effective_multiplier ?? data.billing_multiplier ?? data.credit_multiplier),
     tool_call: data.gateway?.capabilities?.tool_call ?? data.capabilities?.tools ?? null,
+    reasoning: data.gateway?.capabilities?.reasoning === true || data.capabilities?.reasoning === true || null,
     images: data.gateway?.modalities?.input?.includes?.('image') ?? null
   }
 }

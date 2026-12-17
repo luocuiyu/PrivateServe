@@ -2020,6 +2020,14 @@ const server = http.createServer((req, res) => {
     } catch { writeJson(res, 500, { error: 'Management UI is missing.' }) }
     return
   }
+  if (['/workspace-data.js', '/workspace.js'].includes(route) && req.method === 'GET') {
+    try {
+      const script = fs.readFileSync(path.join(HERE, route.slice(1)))
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(script)
+    } catch { writeJson(res, 500, { error: 'Workspace script is missing.' }) }
+    return
+  }
   if (route === '/ui.css' && req.method === 'GET') {
     try {
       const css = fs.readFileSync(UI_CSS_PATH)
@@ -2057,6 +2065,11 @@ const server = http.createServer((req, res) => {
     const origin = req.headers.origin
     const allowedOrigins = new Set([`http://127.0.0.1:${CONFIG.port}`, `http://localhost:${CONFIG.port}`])
     if (!isLoopback(req) || (origin && !allowedOrigins.has(origin))) { writeJson(res, 403, { error: 'Local access only.' }); return }
+    if (route === '/admin/usage/live' && req.method === 'GET') {
+      writeJson(res, 200, { active: statistics.live(), cooldowns: sourcePoolRouter.cooldowns(),
+        last: sourcePoolRouter.status() }, { 'Cache-Control': 'no-store' })
+      return
+    }
     if (route === '/admin/usage' && req.method === 'GET') {
       writeJson(res, 200, statistics.history(), { 'Cache-Control': 'no-store' })
       return

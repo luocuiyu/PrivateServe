@@ -64,6 +64,7 @@ export function createUsage (directory) {
   const file = path.join(directory, 'gateway-usage.jsonl')
   const rows = []
   const internal = new Map()
+  const active = new Map()
   let stored = 0, writable = true
   try {
     fs.mkdirSync(directory, { recursive: true })
@@ -130,6 +131,7 @@ export function createUsage (directory) {
     const started = Date.now()
     const reader = meter(started)
     const trace = res.trace = { model, account: null, attempts: 0 }
+    active.set(trace, { started, protocol })
     const inspect = value => {
       if (typeof value === 'string' || value instanceof Uint8Array) {
         reader.chunk(value, String(res.getHeader('content-type') || '').includes('text/event-stream') || Boolean(res.isSSE))
@@ -144,6 +146,7 @@ export function createUsage (directory) {
     res.write = function (value, ...args) { inspect(value); return write.call(this, value, ...args) }
     res.end = function (value, ...args) { inspect(value); return end.call(this, value, ...args) }
     res.once('close', () => {
+      active.delete(trace)
       const result = reader.finish()
       const status = res.writableFinished ? res.statusCode : 499
       const ok = status >= 200 && status < 300 && !result.failed
@@ -161,5 +164,10 @@ export function createUsage (directory) {
     prune()
     return { rows: rows.slice().reverse(), writable }
   }
-  return { observe, attempt, history }
+  function live () {
+    return Array.from(active, ([trace, meta]) => ({
+      ...meta, model: String(trace.model || '').slice(0, 200), attempts: trace.attempts || 1
+    }))
+  }
+  return { observe, attempt, history, live }
 }

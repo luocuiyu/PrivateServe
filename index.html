@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#242139">
   <title>PrivateServe · 本机模型控制台</title>
+  <script>
+    try {
+      const theme = localStorage.getItem('private-serve-theme')
+      document.documentElement.dataset.theme = ['light','dark'].includes(theme) ? theme : 'system'
+    } catch { document.documentElement.dataset.theme = 'system' }
+  </script>
   <link rel="stylesheet" href="/ui.css">
   <link rel="stylesheet" href="/private-theme.css">
   <link rel="icon" type="image/png" href="/brand-icon.png">
@@ -21,9 +27,11 @@
       <span class="nav-group-label">工作空间</span>
       <a href="#overview" class="active" title="总览" aria-label="总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z"/></svg><span class="nav-label">总览</span></a>
       <a href="#sources" title="来源与账号" aria-label="来源与账号"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H4v5h4z M20 14h-4v5h4z M8 7.5h5a4 4 0 0 1 4 4V14 M16 16.5h-5a4 4 0 0 1-4-4V10"/></svg><span class="nav-label">来源与账号</span></a>
-      <a href="#models" title="模型目录" aria-label="模型目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg><span class="nav-label">模型目录</span></a>
+      <a href="#models" title="模型广场" aria-label="模型广场"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg><span class="nav-label">模型广场</span></a>
       <a href="#pool" title="模型池" aria-label="模型池"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6v5H3z M15 3h6v5h-6z M15 16h6v5h-6z M9 8h3v11h3 M12 9V5h3"/></svg><span class="nav-label">模型池</span></a>
+      <a href="#credits" title="积分中心" aria-label="积分中心"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5v4h5"/></svg><span class="nav-label">积分中心</span></a>
       <a href="#usage" title="用量统计" aria-label="用量统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-4m5 4V5m5 11V9"/></svg><span class="nav-label">用量统计</span></a>
+      <a href="#health" title="服务健康" aria-label="服务健康"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span class="nav-label">服务健康</span></a>
       <a href="#keys" title="API 密钥" aria-label="API 密钥"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 11a6 6 0 1 0-3-3L2 16v5h5v-3h3v-3z M16 7h.1"/></svg><span class="nav-label">API 密钥</span></a>
       <a href="#switch" title="CC Switch" aria-label="CC Switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg><span class="nav-label">CC Switch</span></a>
       <span class="nav-group-label">其他</span>
@@ -46,16 +54,32 @@
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
     <section class="view" id="overview" aria-labelledby="overview-title">
-      <div class="page-head hero-head">
-        <div class="page-head-text"><p class="overline" id="welcome-state">✦ 正在连接本机服务</p><h1 id="overview-title">你的模型，就位啦。</h1><p class="lead">把分散的模型来源，收进同一个本机入口。</p><div class="hero-actions"><a class="button primary" href="#sources" data-source-tab="external" data-add-external>添加上游 <span aria-hidden="true">→</span></a><a class="button" href="#models" data-catalog="all">浏览模型</a></div></div>
-        <img class="hero-art" src="/brand-icon.png" alt="">
+      <div class="desk-title">
+        <div><h1 id="overview-title">运行概览</h1><span id="uptime">正在连接…</span></div>
+        <div class="desk-address"><code id="desk-url"></code><button type="button" class="btn" data-copy="desk-url">复制地址</button></div>
       </div>
+      <section class="block traffic" aria-label="请求趋势">
+        <div class="desk-line">
+          <h2 id="trend-title">今日请求</h2>
+          <div class="choice" id="trend-range" aria-label="统计范围">
+            <button data-days="1" aria-pressed="true">今日</button><button data-days="7" aria-pressed="false">近 7 天</button><button data-days="30" aria-pressed="false">近 30 天</button>
+          </div>
+        </div>
+        <div class="traffic-body">
+          <div class="traffic-total"><strong id="trend-total">—</strong><div>成功率 <b id="trend-success">—</b></div><div>平均首字 <b id="trend-first">—</b></div></div>
+          <div id="trend-plot"></div>
+        </div>
+        <p id="trend-error" role="status"></p>
+      </section>
       <div class="dashboard-grid" aria-label="运行摘要">
-        <div class="dashboard-stat"><span>本机服务</span><strong id="service-state">检测中</strong><small id="uptime">正在连接…</small></div>
-        <a class="dashboard-stat" href="#models" data-catalog="all"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>浏览全部来源 →</small></a>
-        <a class="dashboard-stat" href="#models" data-catalog="favorites"><span>我的收藏</span><strong id="favorite-count">—</strong><small>查看常用模型 →</small></a>
-        <a class="dashboard-stat" href="#pool"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>配置模型池 →</small></a>
+        <a class="dashboard-stat" href="#sources" data-source-tab="status"><span>已接入来源</span><strong id="desk-sources">—</strong><small>查看连接状态</small></a>
+        <a class="dashboard-stat" href="#credits"><span>已启用账号</span><strong id="desk-accounts">—</strong><small id="desk-alert">查看账号余额</small></a>
+        <a class="dashboard-stat" href="#models" data-catalog="all"><span>模型广场</span><strong id="dashboard-model-count">—</strong><small>已收藏 <b id="favorite-count">—</b> 个调用 ID</small></a>
+        <a class="dashboard-stat" href="#usage"><span>今日 Token</span><strong id="desk-tokens">—</strong><small>查看用量明细</small></a>
       </div>
+      <div class="desk-line section-heading"><h2>账号额度</h2><button class="btn" data-refresh-credits="all">刷新全部余额</button></div>
+      <div id="desk-notices"></div>
+      <div class="provider-grid" id="desk-providers"></div>
       <div class="overview-grid">
         <section class="block" aria-labelledby="connect-title">
           <div class="block-head"><h2 id="connect-title">连接你的 CLI</h2><span class="block-note">接入配置</span></div>
@@ -110,6 +134,7 @@
           </section>
           <section class="block shortcuts">
             <h2>快捷操作</h2>
+            <a href="#pool">模型池 <span>自定义分组 <b id="dashboard-group-count">—</b></span></a>
             <a href="#sources" data-source-tab="accounts">登录其他账号</a>
             <a href="#sources" data-source-tab="external" data-add-external>添加扩展上游</a>
             <a href="#keys">管理 API 密钥</a>
@@ -119,6 +144,21 @@
       </div>
     </section>
 
+    <section class="view" id="credits" aria-labelledby="credits-title" hidden>
+      <div class="desk-title"><h1 id="credits-title">积分中心</h1><button class="button" data-refresh-credits="all">刷新全部余额</button></div>
+      <div class="workspace-tabs" id="credit-tabs">
+        <button data-pane="summary" class="active" aria-pressed="true">积分概览</button>
+        <button data-pane="expiry" aria-pressed="false">积分到期</button>
+        <button data-pane="events" aria-pressed="false">积分流水</button>
+        <button data-pane="checkin" aria-pressed="false">签到管理</button>
+      </div>
+      <div id="credit-content"></div>
+    </section>
+    <section class="view" id="health" aria-labelledby="health-title" hidden>
+      <div class="desk-title"><h1 id="health-title">服务健康</h1><button class="button" id="health-refresh">刷新状态</button></div>
+      <div id="live-requests" class="block"></div>
+      <div id="health-content"></div>
+    </section>
     <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><h1 class="sr-only" id="sources-page-title">来源与账号</h1>
       <div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面">
         <button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button>
@@ -246,14 +286,19 @@
     </section>
 
     <section class="view" id="models" aria-labelledby="models-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">模型目录</h1><p class="lead">跨来源查找模型，收藏常用的调用 ID。</p></div><div class="page-actions"><button class="button" id="test-all" type="button" disabled>测试全部</button><button class="button primary" id="refresh-models" type="button">刷新目录</button></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">模型广场</h1><p class="lead">同名模型可切换来源。统计取自最近 24 小时的调用，灰色表示无记录。</p></div><div class="page-actions"><button class="button" id="test-all" type="button" disabled>测试全部</button><button class="button primary" id="refresh-models" type="button">刷新目录</button></div></div>
       <div class="source-tabs" id="model-sources" role="tablist" aria-label="模型来源"></div>
       <section class="catalog" aria-labelledby="active-source-title">
         <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p></div><label class="search-box"><span aria-hidden="true"></span><span class="sr-only">搜索模型</span><input id="model-search" type="search" placeholder="搜索名称、ID 或厂商"></label></div>
         <div class="catalog-tools"><div id="workbuddy-regions" class="segmented" aria-label="WorkBuddy 版本" hidden><button type="button" data-region="all" class="active">全部</button><button type="button" data-region="cn">国内版</button><button type="button" data-region="global">国际版</button></div><div class="vendor-toolbar"><label class="vendor-select"><span>厂商</span><span id="vendor-selected-icon" class="vendor-icon" aria-hidden="true"><img src="/vendor-icons/generic.svg" alt=""></span><select id="vendor-filter" aria-label="筛选模型厂商"><option value="all">全部厂商</option></select></label></div></div>
+        <div class="market-tools">
+          <select id="market-filter" aria-label="按表现筛选"><option value="all">全部模型</option><option value="free">已确认免费</option><option value="tested">24 小时内有调用</option><option value="stable">成功率 ≥ 95%</option><option value="fast">输出 ≥ 30 t/s</option></select>
+          <select id="market-sort" aria-label="模型排序"><option value="default">默认排序</option><option value="speed">输出速度优先</option><option value="success">成功率优先</option><option value="first">首字延迟优先</option></select>
+          <div class="choice" id="market-view"><button data-layout="cards" aria-pressed="true">卡片</button><button data-layout="list" aria-pressed="false">列表</button></div>
+        </div>
         <div class="catalog-meta"><span id="test-progress" aria-live="polite">目录由上游实时提供</span><span id="visible-count"></span></div>
-        <div id="models-list" class="model-groups" role="tabpanel">正在读取上游模型目录…</div>
-        <nav id="models-pagination" class="models-pagination" aria-label="模型目录分页" hidden></nav>
+        <div id="models-list" class="model-groups" role="tabpanel">正在读取上游模型广场…</div>
+        <nav id="models-pagination" class="models-pagination" aria-label="模型广场分页" hidden></nav>
       </section>
     </section>
 
@@ -273,7 +318,7 @@
       <div id="cc-quick" hidden>
       <div class="switch-layout">
         <form class="block cc-form" id="cc-form">
-          <div class="block-head"><h2>快速接入</h2><a class="text-link" href="#models">去模型目录选择 →</a></div>
+          <div class="block-head"><h2>快速接入</h2><a class="text-link" href="#models">去模型广场选择 →</a></div>
           <label>目标客户端<select id="cc-client" required></select></label>
           <label>调用模型<select id="cc-model" required><option value="">正在读取目录…</option></select></label>
           <div class="cc-preview"><strong id="cc-format"></strong><code id="cc-endpoint"></code><p id="cc-route"></p></div>
@@ -300,6 +345,12 @@
 
     <section class="view settings-view" id="settings" aria-labelledby="settings-title" hidden>
       <div class="page-head"><div class="page-head-text"><h1 id="settings-title">界面设置</h1><p class="lead">更改会自动保存在本机。</p></div></div>
+      <section class="block settings-panel theme-panel">
+        <div><h2>外观主题</h2><p>跟随系统时，界面随 Windows 的颜色模式切换。</p></div>
+        <div class="choice" id="theme-switch">
+          <button data-theme-mode="light">浅色</button><button data-theme-mode="dark">深色</button><button data-theme-mode="system">跟随系统</button>
+        </div>
+      </section>
       <section class="block settings-panel" id="close-panel" hidden>
         <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.5m3 0h.5"/></svg>窗口与启动</h2>
         <div class="setting-row">
@@ -360,12 +411,12 @@
       <div class="page-head"><div class="page-head-text"><p class="overline">帮助 / 操作指引</p><h1 id="guide-title">操作指引</h1><p class="lead">按顺序完成四步，就能让同一台电脑上的 CLI 通过本机网关调用模型。</p></div><a class="button" href="#overview">返回总览</a></div>
       <div class="guide-steps">
         <article class="guide-step"><span class="guide-number">01</span><div><h2>连接一个模型来源</h2><p>打开“来源与账号”。可使用软件已支持的来源，或在“扩展上游”填写 OpenAI 兼容地址与该来源自己的 API Key。WorkBuddy、夸克等来源需要先完成各自的登录。</p><a class="button" href="#sources" data-source-tab="external" data-add-external>去添加上游 <span aria-hidden="true">→</span></a></div></article>
-        <article class="guide-step"><span class="guide-number">02</span><div><h2>找到并测试模型</h2><p>在“模型目录”选择来源和厂商，点击模型卡片上的“测试”。成功后复制模型 ID；如果上游没有返回模型列表，可在扩展上游手动输入它提供的模型 ID。</p><a class="button" href="#models">去查看模型 <span aria-hidden="true">→</span></a></div></article>
+        <article class="guide-step"><span class="guide-number">02</span><div><h2>找到并测试模型</h2><p>在“模型广场”选择来源和厂商，点击模型卡片上的“测试”。成功后复制模型 ID；如果上游没有返回模型列表，可在扩展上游手动输入它提供的模型 ID。</p><a class="button" href="#models">去查看模型 <span aria-hidden="true">→</span></a></div></article>
         <article class="guide-step"><span class="guide-number">03</span><div><h2>生成本机 API Key</h2><p>在“API Key”页填写用途名称并生成。弹窗中立即复制完整 Key；关闭后只能看到部分字符，如需新 Key 可重新生成，旧 Key 会失效。</p><a class="button" href="#keys">去生成 Key <span aria-hidden="true">→</span></a></div></article>
         <article class="guide-step"><span class="guide-number">04</span><div><h2>填入你的 CLI</h2><p>在 CLI 中填入对应的本机 Base URL、刚生成的 Key 和已测试的模型 ID。OpenAI 兼容客户端用 <code>/v1</code> 地址；Anthropic 兼容客户端用不带 <code>/v1</code> 的地址。</p><div class="guide-addresses"><div><span>OpenAI 兼容 Base URL</span><code id="guide-openai-url"></code><button class="button" type="button" data-copy="guide-openai-url">复制</button></div><div><span>Anthropic 兼容 Base URL</span><code id="guide-anthropic-url"></code><button class="button" type="button" data-copy="guide-anthropic-url">复制</button></div></div></div></article>
       </div>
       <div class="guide-more">
-        <section class="block"><h2>需要自动切换模型？</h2><p>在“模型池”将已接入的模型加入默认组或自定义分组。调用 <code>pool/auto</code> 可使用全部已配置分组；也可在模型目录复制某个分组的模型 ID。</p><a class="text-link" href="#pool">配置模型池 <span aria-hidden="true">→</span></a></section>
+        <section class="block"><h2>需要自动切换模型？</h2><p>在“模型池”将已接入的模型加入默认组或自定义分组。调用 <code>pool/auto</code> 可使用全部已配置分组；也可在模型广场复制某个分组的模型 ID。</p><a class="text-link" href="#pool">配置模型池 <span aria-hidden="true">→</span></a></section>
         <section class="block"><h2>调用失败时先检查</h2><p>确认来源已登录或 Key 有效、模型测试成功、CLI 填的是本机网关 Key 而不是上游 Key。若提示 401、429 或额度不足，到“来源与账号”检查对应账号状态。</p><a class="text-link" href="#sources">查看来源状态 <span aria-hidden="true">→</span></a></section>
       </div>
     </section>
@@ -442,6 +493,8 @@
   </form>
 </dialog>
 <dialog id="key-dialog" class="key-dialog" aria-labelledby="key-dialog-title"><div class="dialog-head"><span class="dialog-icon" aria-hidden="true">⌁</span><h2 id="key-dialog-title">保存你的 API Key</h2></div><p class="hint">完整 Key 只显示这一次。复制并保存后再关闭窗口。</p><input id="key-secret" aria-label="新 API Key" readonly><div id="copy-status" class="copy-status" aria-live="polite"></div><div class="dialog-actions"><button class="button primary" id="copy-key" type="button">复制 Key</button><button class="button" id="close-key-dialog" type="button">我已保存，关闭</button></div></dialog>
+  <script src="/workspace-data.js"></script>
+  <script src="/workspace.js"></script>
   <script>
     const base = location.origin
     const $ = id => document.getElementById(id)
@@ -544,6 +597,7 @@
     sourceGrid.append(...sourceList.querySelectorAll('.source-row'))
     sourceList.prepend(sourceGrid)
     $('home-openai').textContent = `${base}/v1`
+    $('desk-url').textContent = base + '/v1'
     $('home-anthropic').textContent = base
 
     function renderOverviewSources() {
@@ -661,9 +715,7 @@
         $('upstream-badge').textContent = cn + global > 0 ? '已连接' : '未连接'
         status.dataset.tone = 'online'
         status.textContent = '服务运行中'
-        $('service-state').textContent = '运行中'
-        $('welcome-state').textContent = '✦ 一切准备就绪'
-        $('overview-title').textContent = '你的模型，就位啦。'
+        $('overview-title').textContent = '运行概览'
         $('overview-sources-title').textContent = '来源状态'
         const minutes = Math.floor(h.uptime_s / 60)
         const duration = minutes < 1 ? '不足 1 分钟' : `${minutes >= 60 ? Math.floor(minutes / 60)+' 小时 ' : ''}${minutes % 60} 分钟`
@@ -672,8 +724,6 @@
         if (version !== healthVersion) return
         status.dataset.tone = 'error'
         status.textContent = '连接中断'
-        $('service-state').textContent = '已断开'
-        $('welcome-state').textContent = '✦ 正在尝试重新连接'
         $('overview-title').textContent = '网关连接中断'
         $('overview-sources-title').textContent = '来源状态（离线）'
         $('uptime').textContent = '正在定时重试'
@@ -749,11 +799,13 @@
       wbCredits.set(id,result)
       renderWbBalances()
     }
+    let wbState, kbotState
     async function loadWorkbuddyPool(action='poll'){
       const version=++wbPoolVersion
       try{
         const data=await json('/admin/workbuddy/accounts',{cache:'no-store'})
         if (version!==wbPoolVersion) return
+        wbState=data
         $('wb-multi').checked=data.multiEnabled
         $('wb-rotate').checked=data.autoRotate
         $('wb-rotate').disabled=!data.multiEnabled
@@ -796,19 +848,18 @@
         }).join('')
         $('workbuddy-credits').innerHTML=cards.join('')
         for (const id of wbCredits.keys()) if (!ids.has(id)) wbCredits.delete(id)
-        for (const id of ids) {
-          if (action==='refresh' || action==='open' || (sourceView==='workbuddy' && !wbCredits.has(id))) {
-            readWbBalance(id,action==='refresh')
-          }
-        }
         renderWbBalances()
+        await Promise.all([...ids].filter(id=>action==='refresh'||action==='open'||!wbCredits.has(id))
+          .map(id=>readWbBalance(id,action==='refresh')))
       }catch(error){
         if (version!==wbPoolVersion) return
+        $('upstream-badge').textContent='不可用'
         $('workbuddy-credits').replaceChildren()
         $('workbuddy-pool').textContent='账号池读取失败：'+error.message
         $('wb-credit-status').textContent='请重新刷新。'
         $('wb-refresh').disabled=false
         $('wb-refresh').textContent='刷新全部积分'
+        return false
       }
     }
     $('wb-refresh').onclick=()=>loadWorkbuddyPool('refresh')
@@ -839,6 +890,7 @@
       tip.textContent='正在重新获取积分…'
       try {
         const result=await json(force?'/admin/kbot/status?refresh=1':'/admin/kbot/status',{cache:'no-store'})
+        kbotState=result
         const connected=Boolean(result.available)
         const summary=connected ? (result.name||'夸克账号')+' · '+(result.models==null?'模型目录暂不可用':result.models+' 个模型') : result.message||'请在夸克浏览器中登录 KBot。'
         $('kbot-badge').textContent=$('kbot-state').textContent=connected?'已连接':'未连接'
@@ -863,9 +915,11 @@
       } catch (error) {
         $('kbot-badge').textContent=$('kbot-state').textContent='不可用'
         $('kbot-state').dataset.tone='error'
+        kbotState=null
         $('kbot-detail').textContent=$('kbot-summary').textContent=error.message
         $('kbot-usage').hidden=$('kbot-models').hidden=true
         tip.textContent='请稍后刷新。'
+        return false
       } finally {
         refresh.disabled=false
         refresh.textContent='刷新积分'
@@ -1046,11 +1100,13 @@
         $('quwork-refresh').hidden = !eligible.length
         $('quwork-storage').textContent = (state.persistent ? '凭据由当前 Windows 用户加密保存。' : '凭据仅在本次网关运行期间有效。') + '模型调用和测试可能消耗积分。'
         updateQuworkRefresh()
-        for (const account of eligible) {
-          if (withCredits || (sourceView==='quwork' && !quworkBalances.has(account.id))) refreshQuworkBalance(account)
-        }
+        await Promise.all(eligible.filter(account=>withCredits || !quworkBalances.has(account.id)).map(refreshQuworkBalance))
       } catch (error) {
-        if (version === quworkVersion) $('quwork-summary').textContent = error.message
+        if (version === quworkVersion) {
+          $('quwork-summary').textContent = error.message
+          $('quwork-badge').textContent = '不可用'
+        }
+        return false
       }
     }
     async function checkinQuwork(id) {
@@ -1530,7 +1586,7 @@
       if (Array.isArray(saved)) favorites = new Set(saved.filter(id=>typeof id==='string'))
     } catch { /* 收藏在当前窗口仍可用 */ }
     let modelsData=[],batchRunning=false,stopBatch=false,modelLoadVersion=0,loadingModels=false
-    let sourcePool={models:[],groups:[],strategy:'priority',last:null}
+    let poolReady=false, sourcePool={models:[],groups:[],strategy:'priority',last:null}
     let externalData={presets:[],entries:[]}
     function showExternalEditor(open){
       $('external-editor').hidden=!open
@@ -1584,9 +1640,10 @@
       try {
         const data = await json('/admin/source-pool')
         if (poll && (JSON.stringify(sourcePool) === JSON.stringify(data) || $('edit-dialog').open)) return
+        poolReady = true
         sourcePool = data
         renderSourcePool()
-        if (modelsData.length && ['pool','favorites','all'].includes(activeSource)) renderModels()
+        if (modelsData.length) renderModels()
       } catch(error) { $('source-pool-detail').textContent=error.message }
     }
     async function saveSourcePool(){try{await json('/admin/source-pool',{method:'POST',body:JSON.stringify({models:sourcePool.models,groups:sourcePool.groups,strategy:sourcePool.strategy,adaptive:sourcePool.adaptive})});await loadSourcePool();await loadModels(true)}catch(error){notice(error.message,true);await loadSourcePool()}}
@@ -1608,6 +1665,7 @@
     }
     function switchSource(source) {
       activeSource = source
+      $('market-filter').value='all'
       selectedVendor = 'all'
       modelPage = 1
       renderSources()
@@ -1798,9 +1856,9 @@
     }
     function renderSources() {
       $('favorite-count').textContent = sourceModels('favorites').length
-      $('model-sources').innerHTML = modelSources.filter(s=>!s.platform||activeSource===s.id||sourceModels(s.id).length).map(source => {
+      $('model-sources').innerHTML = modelSources.filter(s=>['all','favorites'].includes(s.id)||activeSource===s.id||sourceModels(s.id).length).map(source => {
         const active = activeSource === source.id
-        return `<button class="source-card ${active?'active':''}" role="tab" aria-selected="${active}" aria-controls="models-list" data-source="${source.id}">${source.name}<span class="source-total">${sourceModels(source.id).length}</span></button>`
+        return `<button class="source-card ${active?'active':''}" role="tab" aria-selected="${active}" aria-controls="models-list" data-source="${source.id}">${source.name}<span class="source-total">${new Set(sourceModels(source.id).map(ConsoleData.key)).size}</span></button>`
       }).join('')
     }
     $('model-sources').onclick = event => {
@@ -1851,24 +1909,7 @@
         group?.scrollIntoView({block:'center'})
       }))
     })
-    function modelCard(model){
-      const id=escapeHtml(model.id),name=escapeHtml(model.display_name||model.id)
-      const sourceName = modelSources.find(item=>item.id===groupOf(model))?.name || model.region
-      const saved = favorites.has(model.id)
-      const rate=model.credit_multiplier===null||model.credit_multiplier===undefined?'未提供':'x'+Number(model.credit_multiplier).toFixed(2)
-      const input=model.max_input?Number(model.max_input).toLocaleString('zh-CN'):'未提供'
-      const status=testView(model)
-      return '<article class="model-row" data-model-id="'+id+'">'+
-        `<div class="model-origin">${escapeHtml(sourceName)}<button type="button" data-favorite="${id}" aria-label="收藏 ${id}" title="${saved?'取消收藏':'收藏模型'}" aria-pressed="${saved}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.85 5.8 6.4.93-4.63 4.5 1.1 6.37L12 17.6l-5.72 3 1.1-6.37-4.63-4.5 6.4-.93Z"/></svg></button></div>`+
-        '<div class="model-name"><strong title="'+name+'">'+name+'</strong>'+
-        '<div class="model-code"><code title="'+id+'">'+id+'</code><button type="button" class="copy-model" data-copy-model="'+id+'" title="复制模型 ID" aria-label="复制模型 ID '+id+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></div>'+
-        (model.protocols?'<small class="protocols">'+model.protocols.map(p=>protocolNames[p]+(model.native&&!model.native.includes(p)?'（转换）':'')).join(' · ')+'</small>':'')+'</div>'+
-        '<div class="model-facts"><span class="model-metric" title="积分倍率">'+rate+'</span>'+
-        '<span class="model-metric" title="输入上限">'+input+'</span></div>'+
-        '<span class="model-status is-'+status.kind+'" data-status role="status">'+statusContent(model,status)+'</span>'+
-        '<div class="model-actions">'+(ccAvailable?'<button type="button" class="btn" data-connect="'+id+'">接入 CC Switch</button>':'')+
-        '<button type="button" class="btn" data-test-model="'+id+'" '+(batchRunning||runningTests.has(model.id)?'disabled':'')+'>测试</button></div>'+poolMemberList(model)+'</article>'
-    }
+    // The market keeps all actions bound to the currently selected route.
     function poolMemberList(model){
       if(model.region!=='pool')return ''
       const members=model.id==='pool/auto'?[...sourcePool.models,...sourcePool.groups.flatMap(group=>group.models)]:sourcePool.groups.find(group=>`pool/${group.id}`===model.id)?.models||[]
@@ -1879,16 +1920,21 @@
       const all=sourceModels(activeSource)
       const regional=activeSource==='workbuddy'&&selectedRegion!=='all'?all.filter(model=>model.region===selectedRegion):all
       const vendorCounts=new Map()
-      for(const model of regional){const vendor=vendorOf(model);vendorCounts.set(vendor,(vendorCounts.get(vendor)||0)+1)}
+      for(const model of regional){
+        const vendor=vendorOf(model)
+        if(!vendorCounts.has(vendor))vendorCounts.set(vendor,new Set())
+        vendorCounts.get(vendor).add(ConsoleData.key(model))
+      }
       if(vendorCounts.size<2 || (selectedVendor!=='all'&&!vendorCounts.has(selectedVendor)))selectedVendor='all'
       const vendors=[...vendorCounts.keys()].sort(vendorOrder)
-      $('vendor-filter').innerHTML='<option value="all">全部厂商</option>'+vendors.map(vendor=>'<option value="'+escapeHtml(vendor)+'">'+escapeHtml(vendor)+' · '+vendorCounts.get(vendor)+'</option>').join('')
+      $('vendor-filter').innerHTML='<option value="all">全部厂商</option>'+vendors.map(vendor=>'<option value="'+escapeHtml(vendor)+'">'+escapeHtml(vendor)+' · '+vendorCounts.get(vendor).size+'</option>').join('')
       $('vendor-filter').value=selectedVendor
       $('vendor-selected-icon').innerHTML='<img src="/vendor-icons/'+(vendorIcons[selectedVendor]||'generic.svg')+'" alt="">'
       $('vendor-filter').closest('.vendor-toolbar').hidden=vendors.length<2
       const byVendor=selectedVendor==='all'?regional:regional.filter(model=>vendorOf(model)===selectedVendor)
       const query=$('model-search').value.trim().toLowerCase()
-      const visible=query?byVendor.filter(model=>(model.id+' '+(model.display_name||'')+' '+vendorOf(model)).toLowerCase().includes(query)):byVendor
+      const matches=query?byVendor.filter(model=>(model.id+' '+(model.display_name||'')+' '+vendorOf(model)).toLowerCase().includes(query)):byVendor
+      const visible=workspace.market(matches)
       $('active-source-title').textContent=source.name
       $('active-source-meta').textContent=source.detail
       $('workbuddy-regions').parentElement.hidden=activeSource!=='workbuddy' && vendors.length<2
@@ -1902,10 +1948,8 @@
       pager.hidden=pageCount<=1
       pager.innerHTML=pageCount>1?`<button type="button" class="button" data-page="prev" ${modelPage===1?'disabled':''}>上一页</button><span>第 ${modelPage} / ${pageCount} 页 · 每页 ${pageSize} 个模型</span><button type="button" class="button" data-page="next" ${modelPage===pageCount?'disabled':''}>下一页</button>`:''
       const host=$('models-list')
-      if(!visible.length){host.innerHTML='<div class="model-empty"><strong>'+(query?'没有匹配的模型':activeSource==='favorites'?'暂无可显示的收藏':'该来源暂无模型')+'</strong><span>'+(query?'换个名称、模型 ID 或厂商试试。':activeSource==='favorites'?'在全部来源中点击模型右上角的星标。':'刷新目录，或检查对应上游的连接状态。')+'</span></div>';return}
-      const groups=new Map()
-      for(const model of pageModels){const vendor=vendorOf(model);if(!groups.has(vendor))groups.set(vendor,[]);groups.get(vendor).push(model)}
-      host.innerHTML=[...groups.keys()].sort(vendorOrder).map(vendor=>'<section class="vendor-section" aria-label="'+escapeHtml(vendor)+' 模型"><div class="vendor-heading">'+vendorIcon(vendor)+'<h3>'+escapeHtml(vendor)+'</h3><span>'+groups.get(vendor).length+' 个模型</span></div><div class="model-table-head"><span>模型名称 / ID</span><span>倍率</span><span>输入上限</span><span>状态</span><span>操作</span></div><div class="model-grid">'+groups.get(vendor).map(model=>modelCard(model)).join('')+'</div></section>').join('')
+      if(!visible.length){host.innerHTML='<div class="model-empty"><strong>'+(query||$('market-filter').value!=='all'?'没有匹配的模型':activeSource==='favorites'?'暂无可显示的收藏':'该来源暂无模型')+'</strong><span>'+(query||$('market-filter').value!=='all'?'请调整筛选条件或搜索内容。':activeSource==='favorites'?'在全部来源中点击模型右上角的星标。':'刷新目录，或检查对应上游的连接状态。')+'</span></div>';return}
+      host.innerHTML=pageModels.map(group=>workspace.card(group)).join('')
       host.querySelectorAll('[data-copy-model]').forEach(button=>button.onclick=()=>copyText(button.dataset.copyModel,'模型 ID 已复制'))
       host.querySelectorAll('[data-test-model]').forEach(button=>button.onclick=()=>testModel(button.dataset.testModel))
     }
@@ -1949,7 +1993,7 @@
         modelsData=Array.isArray(result.data)?result.data:[]
         if(!document.querySelector('#account-groups :popover-open'))loadAccounts()
         if (sourceView!=='quwork' || refresh) loadQuwork(sourceView==='quwork')
-        $('dashboard-model-count').textContent=String(modelsData.length)
+        $('dashboard-model-count').textContent=String(new Set(modelsData.filter(m=>m.region!=='pool').map(ConsoleData.key)).size)
         renderCCModels()
         renderSourcePool()
         renderSources();renderModels()
@@ -2066,8 +2110,9 @@
     }
     $('usage-refresh').onclick=loadUsage
     for (const field of ['period','model','account','protocol']) $('usage-'+field).onchange=renderUsage
-    function syncNav(){const views=['overview','sources','pool','models','usage','keys','switch','updates','guide','settings'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型目录',usage:'用量统计',keys:'API Key',switch:'CC Switch',updates:'更新',guide:'操作指引',settings:'界面设置'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0);showCC(ccView);if(current==='usage')loadUsage()}
+    function syncNav(){const views=['overview','sources','pool','models','usage','credits','health','keys','switch','updates','guide','settings'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型广场',usage:'用量统计',credits:'积分中心',health:'服务健康',keys:'API Key',switch:'CC Switch',updates:'更新',guide:'操作指引',settings:'界面设置'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0);showCC(ccView);if(current==='usage')loadUsage()}
     addEventListener('hashchange',syncNav);syncNav()
+    workspace.start()
     let updatePromptTimer
     function hideUpdatePrompt(){clearTimeout(updatePromptTimer);$('update-prompt').hidden=true}
     function showUpdatePrompt(version){$('update-prompt-version').textContent=`PrivateServe ${version}`;$('update-prompt').hidden=false;clearTimeout(updatePromptTimer);updatePromptTimer=setTimeout(hideUpdatePrompt,5000)}
