@@ -1060,31 +1060,32 @@
       $('direct-badge').textContent=data.locked?'不可用':total?'已配置':'待登录'
       renderOverviewSources()
       $('account-note').textContent=data.locked?'无法读取账号，请检查 Windows 用户权限。':
-        '已启用 '+total+' 个账号 · '+(data.persistent?'授权由当前 Windows 用户加密保存':'授权仅本次运行有效')
+        '已启用 '+total+' 个账号 · '+(data.persistent?'账号记录由当前 Windows 用户加密保存':'账号记录仅本次运行有效')
       const active=accountState.filter(g=>g.method||g.accounts.length)
       $('account-groups').innerHTML=active.map(g=>{
+        const bohr=g.id==='bohrium'
         const button=(action,title,style='btn')=>'<button type="button" class="'+style+'" data-task="'+action+'" '+(data.locked?'disabled':'')+'>'+title+'</button>'
         const enabled=g.accounts.filter(a=>a.enabled)
         const rows=g.accounts.map(a=>{
-          const expired=!a.renewable&&a.expires<=Date.now()
+          const expired=a.needsLogin||(!bohr&&!a.renewable&&a.expires<=Date.now())
           const state=!a.enabled?'已停用':expired?'授权到期':a.fixed?'当前指定':g.rotating?'轮换中':'备用'
           const credit=a.balance
           const problem=a.error||a.balanceError
-          const label=credit?'<strong>'+credit.remaining.toLocaleString('zh-CN')+'</strong>'+(credit.total==null?'':' / '+credit.total.toLocaleString('zh-CN'))+' '+escapeHtml(credit.unit):'暂无积分数据'
+          const label=credit?'<strong>'+credit.remaining.toLocaleString('zh-CN')+'</strong>'+(credit.total==null?'':' / '+credit.total.toLocaleString('zh-CN'))+' '+escapeHtml(credit.unit):(bohr?'暂无光子数据':'暂无积分数据')
           const menu=accountMenu('direct',a.uid,a.name,(a.enabled&&!a.fixed?button('select','指定账号'):'')+button('rename','重命名')+
             (a.enabled?button('enabled','停用'):'')+button('remove','移除','btn danger'))
           return '<article data-uid="'+escapeHtml(a.uid)+'"><div><strong>'+escapeHtml(a.name)+'</strong><small>'+escapeHtml(a.uid.slice(-12))+' · '+a.models+' 个模型</small></div>'+
             '<div class="direct-balance">'+label+'<small>'+(credit?new Date(credit.updatedAt).toLocaleTimeString()+' 更新':'')+'</small></div>'+
             '<div><span class="badge" data-tone="'+(expired?'error':a.fixed?'online':'idle')+'">'+state+'</span><small>'+
-            (!a.renewable?'到期 '+new Date(a.expires).toLocaleString():a.last?'上次请求 HTTP '+a.last:'支持自动续期')+'</small></div>'+
-            '<div class="pool-account-actions">'+(!a.enabled?button('enabled','启用'):expired&&g.method?button('begin','重新登录'):button('refresh','刷新积分'))+menu+'</div>'+
+            (!bohr&&!a.renewable?'到期 '+new Date(a.expires).toLocaleString():a.last?'上次请求 HTTP '+a.last:bohr?'由玻尔 CLI 管理':'支持自动续期')+'</small></div>'+
+            '<div class="pool-account-actions">'+(!a.enabled?button('enabled','启用'):expired&&g.method?button('begin','重新登录'):button('refresh',bohr?'刷新光子':'刷新积分'))+menu+'</div>'+
             (problem?'<div class="platform-error" role="status">'+escapeHtml(problem)+'</div>':'')+'</article>'
         }).join('')
         return '<section class="direct-group" data-source="'+g.source+'"><header><div><h3>'+escapeHtml(g.name)+'</h3><small>'+
           escapeHtml(g.method||g.reason)+(enabled.length?' · '+enabled.length+' 个已启用':'')+'</small></div><div class="source-actions">'+
           (enabled.length>1&&!g.rotating?button('rotate','开启轮换'):'')+(enabled.length?button('models','查看模型')+button('refresh','刷新全部'):'')+
           (g.method?button('begin',g.accounts.length?'添加账号':'登录','button '+(g.accounts.length?'':'primary')):'')+
-          '</div></header>'+(rows?'<div class="source-accounts"><div class="account-columns" aria-hidden="true"><span>账号</span><span>剩余积分</span><span>状态</span><span>操作</span></div>'+rows+'</div>':'')+'</section>'
+          '</div></header>'+(rows?'<div class="source-accounts"><div class="account-columns" aria-hidden="true"><span>账号</span><span>'+(bohr?'光子余额':'剩余积分')+'</span><span>状态</span><span>操作</span></div>'+rows+'</div>':'')+'</section>'
       }).join('')
       const reasons=new Map()
       for(const g of accountState.filter(g=>!g.method)){
@@ -1160,7 +1161,9 @@
         const data=await accountRequest({...flow.request,action:'begin',startUrl})
         if(loginFlow!==flow){await accountRequest({...flow.request,action:'cancel',session:data.session});return}
         flow.session=data.session
-        $('device-status').textContent='打开授权页，核对设备码后确认登录。授权成功后自动获取模型和积分。'
+        $('device-status').textContent=group.id==='bohrium'?
+          '打开玻尔授权页，核对设备码后确认。登录状态由官方 CLI 单独保存。对话消耗光子，完整回复生成后一次返回。':
+          '打开授权页，核对设备码后确认登录。授权成功后自动获取模型和积分。'
         $('device-code').textContent=data.code
         $('device-link').href=data.url
         $('device-until').textContent='等待授权 · '+new Date(data.expires).toLocaleTimeString()+' 到期'
@@ -1204,6 +1207,7 @@
       {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话'},
       {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型'},
       ...Object.entries({bohrium:'玻尔',krowork:'KroWork',astudio:'讯飞星辰',minimax:'MiniMax Code',raccoon:'小浣熊',codearts:'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'旧版配置'})),
+      {id:'bohrium-cn',name:'玻尔 Bohrium',platform:true,detail:'CLI 账号池 · 文本对话 · 完整回复后返回'},
       ...Object.entries({'minimax-cn':'MiniMax Code 国内版','minimax-global':'MiniMax Code 国际版','krowork-cn':'KroWork 国内版','krowork-global':'KroWork 国际版','codearts-cn':'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'账号池'})),
       {id:'amd',name:'AMD Radeon',detail:'公开免费模型 · 需 AMD Key'},
       {id:'external',name:'扩展上游',detail:'OpenAI 兼容来源 · 可单独调用'},
