@@ -72,10 +72,8 @@
               <div class="pool-controls">
                 <label><input id="wb-multi" type="checkbox"> 启用多账号</label>
                 <label><input id="wb-rotate" type="checkbox"> 自动轮换</label>
-                <label class="wb-region">添加到 <select id="wb-region"><option value="cn">国内版</option><option value="global">国际版</option></select></label>
-                <button class="button primary" id="wb-login" type="button">添加账号</button>
+                <label class="wb-region">凭据导入到 <select id="wb-region"><option value="cn">国内版</option><option value="global">国际版</option></select></label>
               </div>
-              <span id="wb-login-status" role="status" aria-live="polite"></span>
               <div id="workbuddy-pool" class="pool-regions" aria-live="polite">正在读取账号池…</div>
             </div>
             <div class="source-row"><div class="source-row-text"><strong>Kilo 免费模型</strong><small id="kilo-detail">检测公开接口…</small></div><span class="badge" id="kilo-badge">检测中</span></div>
@@ -441,7 +439,17 @@
     renderOverviewSources()
     const workbuddyBlock=document.createElement('section')
     workbuddyBlock.className='block workbuddy-block'
-    workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 账号池</h2><button type="button" class="button" id="wb-refresh">刷新全部积分</button></div><p class="block-note" id="wb-credit-status" role="status"></p>'
+    workbuddyBlock.innerHTML=`
+      <div class="block-head">
+        <h2>WorkBuddy 账号池</h2>
+        <div class="wb-login-actions">
+          <button type="button" class="button" id="wb-refresh">刷新全部积分</button>
+          <button type="button" class="button primary" data-wb-login="cn">国内版登录</button>
+          <button type="button" class="button primary" data-wb-login="global">国际版登录</button>
+        </div>
+      </div>
+      <div id="wb-login-status" role="status" aria-live="polite"><div id="wb-login-cn"></div><div id="wb-login-global"></div></div>
+      <p class="block-note" id="wb-credit-status" role="status"></p>`
     workbuddyBlock.append($('workbuddy-credits'),sourceList.querySelector('.pool-panel'))
     const importAction=$('wb-import').closest('.source-actions')
     workbuddyBlock.querySelector('.pool-controls').append($('wb-import').closest('label'))
@@ -726,7 +734,44 @@
     let freeLlmReady=false,freeLlmRetries=0
     async function loadFreeLlm(){try{const result=await json('/admin/free-llm/status');$('free-llm-badge').textContent=result.available?'已连接':'未连接';$('free-llm-detail').textContent=result.available?`${result.models} 个模型可用 · ${result.providersWithKeys} 个供应商已配置 Key`:result.message;const link=$('free-llm-settings');link.hidden=!result.available;if(result.available){link.href=result.dashboardUrl;if(!freeLlmReady){freeLlmReady=true;loadModels(true)}}else if(result.message?.includes('正在启动')&&freeLlmRetries++<20)setTimeout(loadFreeLlm,1000)}catch(e){$('free-llm-badge').textContent='不可用';$('free-llm-detail').textContent=e.message}}
     $('wb-import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const credential=JSON.parse(await file.text());await json('/admin/workbuddy/import',{method:'POST',body:JSON.stringify({region:$('wb-region').value,credential})});toast('WorkBuddy 凭据已导入');await loadHealth();await loadWorkbuddyPool();await loadModels(true)}catch(error){notice(error.message,true)}finally{e.target.value=''}}
-    $('wb-login').onclick=async()=>{const button=$('wb-login'),status=$('wb-login-status');button.disabled=true;status.textContent='正在获取登录链接…';try{const session=await json('/admin/workbuddy/login',{method:'POST',body:JSON.stringify({region:$('wb-region').value})});const loginTab=window.open(session.url,'_blank','noopener,noreferrer');if(!loginTab)status.innerHTML=`请<a href="${escapeHtml(session.url)}" target="_blank" rel="noopener">打开 WorkBuddy 登录页</a>`;else status.textContent='请在新窗口登录，正在等待授权…';const deadline=Date.now()+session.expiresIn*1000;while(Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,3000));const result=await json(`/admin/workbuddy/login/${session.id}`);if(result.status==='complete'){status.textContent='登录成功';toast('WorkBuddy 已连接');await loadHealth();await loadWorkbuddyPool();await loadModels(true);return}}throw new Error('登录超时，请重新尝试。')}catch(error){status.textContent=error.message;notice(error.message,true)}finally{button.disabled=false}}
+    async function loginWorkbuddy(button) {
+      const region=button.dataset.wbLogin
+      const label=region==='global'?'国际版':'国内版'
+      const status=$('wb-login-'+region)
+      if(button.disabled)return
+      button.disabled=true
+      status.textContent='正在获取 WorkBuddy '+label+'登录链接…'
+      try {
+        const session=await json('/admin/workbuddy/login',{method:'POST',body:JSON.stringify({region})})
+        window.open(session.url,'_blank','noopener,noreferrer')
+        const link=document.createElement('a')
+        link.href=session.url
+        link.target='_blank'
+        link.rel='noopener noreferrer'
+        link.textContent='重新打开'+label+'登录页'
+        link.className='text-link'
+        status.replaceChildren('等待 WorkBuddy '+label+'授权，登录链接 10 分钟有效。',link)
+        const deadline=Date.now()+session.expiresIn*1000
+        while(Date.now()<deadline){
+          await new Promise(resolve=>setTimeout(resolve,3000))
+          const result=await json('/admin/workbuddy/login/'+session.id)
+          if(result.status!=='complete')continue
+          if(result.region!==region)throw new Error('授权地区不匹配，请检查账号列表。')
+          status.textContent='WorkBuddy '+label+'登录成功'
+          toast(status.textContent)
+          await Promise.all([loadHealth(),loadWorkbuddyPool('open'),loadModels(true)])
+          return
+        }
+        throw new Error('登录超时，请重新尝试。')
+      }catch(error){
+        status.textContent='WorkBuddy '+label+'登录失败。'+error.message
+      }finally{
+        button.disabled=false
+      }
+    }
+    workbuddyBlock.querySelectorAll('[data-wb-login]').forEach(button=>{
+      button.onclick=()=>loginWorkbuddy(button)
+    })
     let quworkState, quworkVersion = 0, quworkBusy = false
     const quworkBalances = new Map()
     const quworkPanel = $('quwork-block')

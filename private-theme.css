@@ -143,7 +143,15 @@ select:focus, input:focus { border-color: #d780a8; }
 .kbot-usage span { border-color: #f0d7e4; background: #fff7fa; }
 .pool-panel { margin: 14px 0; padding: 0; border: 0; background: transparent; }
 .workbuddy-block .pool-controls { border-block: 1px solid var(--rule); padding: 12px 0; }
+.wb-login-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#wb-login-status > div:not(:empty) { padding: 8px 12px; margin-top: 8px; border-radius: 7px; background: var(--paper); color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+#wb-login-status .text-link { margin-left: 6px; text-decoration: underline; }
 .workbuddy-block .wb-region { margin-left: auto; }
+.workbuddy-block #wb-region { appearance: auto; background: white; padding: 0 8px; }
+@container workspace (max-width: 480px) {
+  .wb-login-actions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #wb-refresh { grid-column: 1 / -1; grid-row: 2; }
+}
 .workbuddy-block .pool-controls .file-button { padding: 0 10px; }
 .workbuddy-block .block-head { margin-bottom: 4px; }
 .pool-heading strong, .pool-region-head strong { color: var(--ink); }
