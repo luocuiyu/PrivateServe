@@ -333,6 +333,20 @@ select:focus, input:focus { border-color: #d780a8; }
 .settings-actions { display: flex; align-items: center; gap: 15px; }
 .settings-actions span { color: var(--ink-3); font-size: 11px; }
 
+/* Connected platforms */
+#platform-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 14px; margin-top: 16px; }
+#platform-grid article { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--rule); padding: 16px; border-radius: 12px; }
+#platform-grid .block-head, #platform-grid h3 { margin: 0; font-size: 15px; }
+#platform-grid .hint { margin: 10px 0 4px; }
+#platform-grid .row { flex-wrap: wrap; margin-top: auto; padding-top: 16px; }
+.protocols { display: block; font-size: 11px; color: var(--ink-2); }
+.platform-balance:not(:empty) { color: var(--accent-ink); margin-top: 8px; font-weight: 600; }
+.platform-error:not(:empty) { color: #b93244; margin-top: 8px; font-size: 12px; }
+#platform-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); }
+#platform-dialog::backdrop { background: #11172466; }
+#platform-dialog label { display: grid; gap: 6px; font-size: 13px; margin: 14px 0 6px; }
+#platform-dialog input { width: 100%; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; }
+
 /* Desktop workspace */
 body, .shell, .main { min-height: var(--screen-height, 100vh); }
 .shell { grid-template-columns: 186px minmax(0, 1fr); }

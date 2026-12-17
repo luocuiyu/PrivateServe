@@ -1,0 +1,162 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import http from 'node:http'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
+import { createPlatforms } from './platforms/index.mjs'
+import { platforms } from './platforms/adapters.mjs'
+
+function mockUpstream () {
+  const original = globalThis.fetch
+  globalThis.fetch = async (url, options = {}) => {
+    const { hostname, pathname, port } = new URL(url)
+    if (hostname === '127.0.0.1' && port !== '8790') return original(url, options)
+    const body = options.body && JSON.parse(options.body)
+    if (options.headers?.Authorization === 'Bearer invalid' || body?.reject) return new Response('secret-value', { status: 401 })
+    if (hostname === '127.0.0.1' && port === '8790') {
+      if (pathname === '/v1/balance') return Response.json({ remaining: 0 })
+      if (pathname === '/v1/models') return Response.json({ data: [{ id: 'hub', protocols: ['responses'] }] })
+    }
+    if (pathname === '/openapi/model-gateway/v1/models') return Response.json({ data: [{ id: 'lab/a' }, { id: 'embedding' }] })
+    if (pathname.endsWith('/quota/info')) return Response.json({ data: { quotaAvailable: 33, quotaTotal: 40 } })
+    if (pathname === '/config/model-map') return Response.json({ models: {
+      a: { provider_type: 'openai' }, b: { provider_type: 'anthropic' },
+      c: { provider_type: 'dashscope', proxy_path: '/compatible/v1' },
+      d: { provider_type: 'dashscope', proxy_path: '//example.com' }
+    } })
+    if (pathname.endsWith('/credit/balance')) return Response.json({ totalCredits: 12 })
+    if (pathname === '/api/v1/model-manager/models') return Response.json({ data: { models: [{ slug: 'astro' }, { slug: 'hidden', hidden: true }] } })
+    if (pathname.endsWith('/user/profile')) return Response.json({ data: { id: 1 } })
+    if (pathname.endsWith('/credit/details')) return Response.json({ details: [{ remaining_amount: 5, granted_amount: 10 }] })
+    if (pathname.endsWith('/model_catalog')) return Response.json({ categories: [{ type: 'chat', models: [{ name: 'panda' }] }] })
+    if (pathname.endsWith('/points/v1/balance')) return Response.json({ available_points: 0 })
+    if (pathname === '/v1/model/builtin') return Response.json({ builtinModels: [{ model_id: 'h' }] })
+    if (pathname.endsWith('/statistics/plugin')) return Response.json({ metrics: [{ name: 'usageTotalPackageCredit', package_credit_remain: 11 }] })
+    if (!body || !/\/(messages|responses|chat\/completions)$/.test(pathname)) throw Error('unexpected URL')
+    if (body.stream && pathname.endsWith('/chat/completions')) {
+      const event = { choices: [{ delta: { content: 'OK' }, finish_reason: 'stop' }] }
+      return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+    }
+    if (body.stream) return new Response('data: sample\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+    return Response.json({ pathname, body, version: options.headers['anthropic-version'],
+      choices: [{ message: { content: 'OK' }, finish_reason: 'stop' }], output_text: 'OK', usage: {} })
+  }
+}
+
+const config = { key: 'secret-value', secret: 'sk-example', action: 'connect', userId: 'user', deviceId: 'device', quotaToken: 'quota-secret' }
+
+test('six catalogs, quota, routing, persistence and safe replacement', async t => {
+  const savedFetch = globalThis.fetch
+  t.after(() => { globalThis.fetch = savedFetch })
+  mockUpstream()
+  let records, last
+  const vault = { persistent: true, load: async () => records, save: async data => { records = data }, clear: async () => { records = null } }
+  const mock = (url, options) => { last = { url, ...options }; return fetch(url, options) }
+  const registry = createPlatforms('', mock, vault)
+  await Promise.all(Object.keys(platforms).map(id => registry.manage({ ...config, id })))
+  assert.equal(records.length, 6)
+  assert.doesNotMatch(JSON.stringify(await registry.status()), /secret-value|sk-example|quota-secret/)
+  const reloaded = createPlatforms('', mock, vault)
+  const rows = await reloaded.catalog()
+  assert.equal(rows.length, 11)
+  assert.deepEqual(rows.find(m => m.id === 'raccoon/panda').protocols, ['chat', 'messages'])
+  assert.deepEqual(rows.find(m => m.id === 'bohrium/lab/a').native, ['chat', 'responses', 'messages'])
+  for (const [id, remaining] of Object.entries({ bohrium: 33, krowork: 12, minimax: 5, raccoon: 0, codearts: 11 })) {
+    assert.equal((await reloaded.balance(id)).remaining, remaining)
+    if (id === 'bohrium') assert.equal(last.headers.Authorization, 'Bearer quota-secret')
+  }
+  await assert.rejects(reloaded.balance('astudio'), { status: 400 })
+  for (const [id, protocol, pathname] of [
+    ['krowork/a', 'responses', '/openai/v1/responses'], ['krowork/b', 'messages', '/anthropic/v1/messages'],
+    ['krowork/c', 'chat', '/compatible/v1/chat/completions'], ['codearts/h', 'chat', '/api/v2/chat/completions'],
+    ['minimax/MiniMax-M2.7', 'messages', '/mavis/api/v1/llm/v1/messages']
+  ]) {
+    const target = await reloaded.resolve(id)
+    const response = await target.send(protocol, {}, AbortSignal.timeout(3000))
+    assert.equal((await response.json()).pathname, pathname)
+    assert.equal(last.redirect, 'error')
+    if (id.startsWith('codearts/')) assert.match(last.headers.Authorization, /^SDK-HMAC-SHA256 .*Signature=[0-9a-f]{64}$/)
+    else if (id.startsWith('krowork/')) assert.equal(last.headers['x-model'], target.raw)
+  }
+  await assert.rejects(reloaded.manage({ ...config, id: 'astudio', key: 'invalid' }), { status: 401 })
+  assert.equal((await reloaded.test('astudio/astro')).reply, 'OK')
+  await reloaded.manage({ id: 'astudio', action: 'enabled', enabled: false })
+  await assert.rejects(reloaded.resolve('astudio/astro'), { status: 400 })
+  await reloaded.manage({ ...config, id: 'astudio', mode: 'hub' })
+  assert.equal((await reloaded.balance('astudio')).remaining, 0)
+  assert.deepEqual((await reloaded.resolve('astudio/hub')).native, ['responses'])
+  await reloaded.manage({ id: 'astudio', action: 'remove' })
+  assert.equal(records.length, 5)
+})
+
+test('empty or malformed authorizations never overwrite saved settings', async () => {
+  const vault = { load: async () => [], save: async () => assert.fail('unexpected save') }
+  const registry = createPlatforms('', async () => Response.json({}), vault)
+  await assert.rejects(registry.manage({ ...config, id: 'minimax' }), { status: 401 })
+  await assert.rejects(registry.manage({ ...config, id: 'krowork', deviceId: '' }), { status: 400 })
+  await assert.rejects(registry.manage({ ...config, id: 'bohrium' }), { status: 502 })
+  await assert.rejects(registry.manage({ ...config, id: 'codearts', secret: 'x\ny' }), { status: 400 })
+})
+
+test('gateway forwards SSE, converts Messages, routes mixed pools and masks failures', { timeout: 45000 }, async t => {
+  const probe = http.createServer().listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  const port = probe.address().port
+  await new Promise(resolve => probe.close(resolve))
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'platforms-test-'))
+  const mock = 'data:text/javascript;base64,' + Buffer.from('(' + mockUpstream + ')()').toString('base64')
+  const child = fork(new URL('./server.mjs', import.meta.url), [], {
+    env: { ...process.env, HOME: home, USERPROFILE: home, LOCAL_MODEL_GATEWAY_PORT: String(port) },
+    execArgv: ['--import', mock], silent: true, windowsHide: true
+  })
+  t.after(async () => {
+    if (child.exitCode === null && !child.signalCode) {
+      const exit = once(child, 'exit')
+      child.kill()
+      await exit
+    }
+    await fs.rm(home, { recursive: true, force: true, maxRetries: 5 })
+  })
+  let key
+  const call = (route, body, method = body ? 'POST' : 'GET') => fetch('http://127.0.0.1:' + port + route, {
+    method, headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01',
+      ...(key ? { Authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body)
+  })
+  for (let i = 0; i < 100; i++) {
+    if (await call('/healthz').then(r => r.ok, () => false)) break
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  const model = 'astudio/astro'
+  assert.equal((await call('/v1/responses', { model })).status, 401)
+  for (const id of ['astudio', 'raccoon', 'minimax']) {
+    const response = await call('/admin/platforms', { id, ...config })
+    assert.equal(response.status, 200)
+    assert.doesNotMatch(await response.text(), /secret-value/)
+  }
+  assert.equal((await (await call('/admin/upstreams/test', { model })).json()).protocol, 'responses')
+  key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
+  assert.ok((await (await call('/v1/models')).json()).data.some(row => row.id === model))
+  assert.equal((await call('/v1/messages', { model })).status, 400)
+  const stream = await call('/v1/responses', { model, stream: true })
+  assert.match(stream.headers.get('content-type'), /event-stream/)
+  assert.match(await stream.text(), /data: sample/)
+  const failed = await call('/v1/responses', { model, reject: true })
+  assert.equal(failed.status, 401)
+  assert.doesNotMatch(await failed.text(), /secret-value/)
+  const messages = [{ role: 'user', content: 'Hi' }]
+  const converted = await (await call('/v1/messages', { model: 'raccoon/panda', messages })).json()
+  assert.equal(converted.content[0].text, 'OK')
+  const models = [model, 'minimax/MiniMax-M2.7', 'raccoon/panda']
+  assert.equal((await call('/admin/source-pool', { models, strategy: 'priority' })).status, 200)
+  for (const [i, route] of ['/v1/responses', '/v1/messages', '/v1/chat/completions'].entries()) {
+    const response = await call(route, { model: 'pool/auto', messages, tools: [{ name: 'tool' }] })
+    assert.equal(response.headers.get('x-local-model-gateway-upstream'), models[i])
+    const data = await response.json()
+    assert.equal(data.body.model, models[i].split('/')[1])
+    assert.equal(data.body.tools[0].name, 'tool')
+    if (i === 1) assert.equal(data.version, '2023-06-01')
+  }
+})

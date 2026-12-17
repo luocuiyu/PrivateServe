@@ -59,6 +59,7 @@
           "server.mjs",
           "amd-adapter.mjs",
           "quwork-adapter/**",
+          "platforms/**",
           "workbuddy-pool.mjs",
           "source-pool.mjs",
           "gateway-usage.mjs",

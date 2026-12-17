@@ -24,7 +24,7 @@ export function supportsResponses (id) {
   return /^(quwork|free-llm)\/.+/.test(id)
 }
 
-export function createSourcePoolRouter (send) {
+export function createSourcePoolRouter (send, compatible = (model, protocol) => protocol !== 'responses' || supportsResponses(model)) {
   const cooldowns = new Map()
   const cursors = new Map()
   const groupCursors = new Map()
@@ -82,11 +82,12 @@ export function createSourcePoolRouter (send) {
     const requested = groupId === 'auto' ? configured : named.filter(group => group.id === groupId)
     if (!requested.some(group => group.models.length)) throw Object.assign(new Error('该模型分组不存在或尚未添加模型。'), { status: 400 })
     const groups = requested.map(group => ({
-      ...group, models: protocol === 'responses' ? group.models.filter(supportsResponses) : group.models
+      ...group, models: group.models.filter(model => compatible(model, protocol))
     })).filter(group => group.models.length)
     if (!groups.length) {
       last = { model: null, protocol, at: Date.now(), attempts: 0, failures: [] }
-      throw Object.assign(new Error('此模型池没有支持 Responses 的成员，请添加 QuWork 或 Free-LLM 模型。'), { status: 400 })
+      const label = { chat: 'Chat', messages: 'Messages', responses: 'Responses' }[protocol]
+      throw Object.assign(new Error('此模型池没有支持 ' + label + ' 的成员。'), { status: 400 })
     }
     if (groupId !== 'auto') return route(groups[0].models, 'round-robin', body, signal, groupId)
     if (!named.length) return route(groups[0].models, settings.strategy, body, signal, 'auto')

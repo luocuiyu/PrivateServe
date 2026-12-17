@@ -15,7 +15,7 @@ function provider(client, model, poolResponses = false) {
     throw Error('此模型 ID 不支持快捷导入，请在 CC Switch 中手动配置')
   }
   const anthropic = client === 'claude' || client === 'claude-desktop'
-  const responses = client === 'codex' && (/^(quwork|free-llm)\//.test(model) || (model.startsWith('pool/') && poolResponses === true))
+  const responses = client === 'codex' && (/^(quwork|free-llm)\//.test(model) || poolResponses === true)
   const params = {
     resource: 'provider', app: client, name: 'PrivateServe · ' + model,
     endpoint: anthropic ? gateway : gateway + '/v1',
