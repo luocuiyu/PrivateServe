@@ -81,7 +81,7 @@
             <div class="source-row"><div class="source-row-text"><strong>本机 OpenCode</strong><small id="opencode-detail">正在连接本机服务…</small></div><span class="badge" id="opencode-badge">检测中</span></div>
             <a class="source-row" href="#sources" data-source-tab="kbot"><div class="source-row-text"><strong>夸克 KBot</strong><small id="kbot-detail">正在检查夸克登录状态…</small></div><span class="badge" id="kbot-badge">检测中</span></a>
             <a class="source-row" href="#sources" data-source-tab="quwork"><div class="source-row-text"><strong>QuWork</strong><small id="quwork-detail">正在检查连接…</small></div><span class="badge" id="quwork-badge">检查中</span></a>
-            <a class="source-row" href="#sources" data-source-tab="platforms"><div class="source-row-text"><strong>模型平台</strong><small id="platform-detail">正在读取…</small></div><span class="badge" id="platform-badge">检查中</span></a>
+            <a class="source-row" href="#sources" data-source-tab="accounts"><div class="source-row-text"><strong>更多账号</strong><small id="direct-detail">正在读取…</small></div><span class="badge" id="direct-badge">检查中</span></a>
             <div class="source-row"><div class="source-row-text"><strong>AMD Radeon 免费模型</strong><small id="amd-detail">正在读取公开免费目录…</small></div><span class="badge" id="amd-badge">检测中</span></div>
             <a class="source-row" href="#sources" data-source-tab="external"><div class="source-row-text"><strong>扩展上游</strong><small id="external-detail">正在读取已添加来源…</small></div><span class="badge" id="external-badge">检测中</span></a>
             <a class="source-row" href="#pool"><div class="source-row-text"><strong>多来源模型池</strong><small id="source-pool-detail">尚未配置路由…</small></div><span class="badge" id="source-pool-badge">待配置</span></a>
@@ -110,7 +110,7 @@
           </section>
           <section class="block shortcuts">
             <h2>快捷操作</h2>
-            <a href="#sources" data-source-tab="platforms">接入模型平台</a>
+            <a href="#sources" data-source-tab="accounts">登录其他账号</a>
             <a href="#sources" data-source-tab="external" data-add-external>添加扩展上游</a>
             <a href="#keys">管理 API 密钥</a>
             <a href="#switch">接入 CC Switch</a>
@@ -126,7 +126,6 @@
         <button type="button" data-source-view="quwork" role="tab" aria-selected="false">QuWork</button>
         <button type="button" data-source-view="kbot" role="tab" aria-selected="false">夸克 KBot</button>
         <button type="button" data-source-view="accounts" role="tab" aria-selected="false">更多账号</button>
-        <button type="button" data-source-view="platforms" role="tab" aria-selected="false">模型平台</button>
         <button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button>
       </div>
       <div id="sources-layout" class="sources-layout">
@@ -135,11 +134,7 @@
         <p class="block-note" id="account-note" role="status">正在读取账号…</p>
         <div id="account-groups"></div>
         <details class="hint" id="direct-help"><summary>其他平台的登录支持</summary><div id="account-unavailable"></div></details>
-      </section>
-      <section class="block" id="platform-block" aria-labelledby="platform-heading" hidden>
-        <div class="block-head"><h2 id="platform-heading">模型平台</h2></div>
-        <p id="platform-note" class="block-note" role="status">正在检查授权…</p>
-        <div id="platform-grid" class="source-accounts"></div>
+        <details class="hint" id="saved-connections" hidden><summary>旧版配置</summary><div id="saved-list"></div></details>
       </section>
       <section class="block account-panel" id="kbot-block" aria-labelledby="kbot-title" hidden>
         <header class="account-heading">
@@ -352,16 +347,6 @@
   <div id="device-roles"></div>
   <div class="dialog-actions"><button class="button" type="button" id="device-cancel">关闭</button></div>
 </dialog>
-<dialog id="platform-dialog" aria-labelledby="platform-title">
-  <form id="platform-form" autocomplete="off">
-    <h2 id="platform-title">接入平台</h2>
-    <label>接入方式<select name="mode" id="platform-mode"><option value="direct">直连平台</option><option value="hub">本机 MiraiHub</option></select></label>
-    <p id="platform-auth-note" class="hint"></p>
-    <div id="platform-fields"></div>
-    <div id="platform-error" class="platform-error" role="alert"></div>
-    <div class="dialog-actions"><button type="button" class="button" id="platform-cancel">取消</button><button class="button primary" id="platform-save">验证并接入</button></div>
-  </form>
-</dialog>
 <dialog id="edit-dialog" aria-labelledby="edit-title">
   <form method="dialog">
     <h2 id="edit-title"></h2>
@@ -481,9 +466,7 @@
       $('quwork-block').hidden=view!=='quwork'
       $('kbot-block').hidden=view!=='kbot'
       $('direct-block').hidden=view!=='accounts'
-      if(view==='accounts')loadAccounts()
-      $('platform-block').hidden=view!=='platforms'
-      if(view==='platforms')loadPlatforms()
+      if(view==='accounts'){loadAccounts();loadSavedConnections()}
       externalBlock.hidden=view!=='external'
       if(view==='workbuddy')loadWorkbuddyPool('open')
       if(view==='quwork')loadQuwork(true)
@@ -1035,109 +1018,34 @@
     $('quwork-clear').onclick=()=>updateQuwork('clear')
     $('quwork-refresh').onclick=()=>updateQuwork('balance')
     const protocolNames={chat:'Chat',messages:'Messages',responses:'Responses'}
-    const platformBalances=new Map()
-    let platformState={platforms:[]}, platformVersion=0
-    function displayPlatforms(data){
-      if(!Array.isArray(data.platforms))return
-      platformState=data
-      const enabled=data.platforms.filter(p=>p.enabled)
-      $('platform-detail').textContent=enabled.length?enabled.map(p=>p.name).join('、'):'玻尔、KroWork、讯飞星辰、MiniMax Code、小浣熊、华为 CodeArts'
-      $('platform-badge').textContent=data.locked?'不可用':enabled.length?'已配置':'待配置'
-      $('platform-note').textContent=data.locked?'凭据读取失败，请检查 Windows 用户权限。':
-        '已启用 '+enabled.length+' / '+data.platforms.length+' 家 · '+(data.persistent?'凭据由当前 Windows 用户加密保存':'仅本次运行有效，退出后需重新接入')
-      $('platform-grid').innerHTML='<div class="account-columns" aria-hidden="true"><span>模型平台</span><span>原生协议</span><span>状态与额度</span><span>操作</span></div>'+
-        data.platforms.map(p=>{
-          const action=(id,label,style='')=>'<button type="button" class="btn '+style+'" data-op="'+id+'" '+(data.locked?'disabled':'')+'>'+label+'</button>'
-          const info=p.configured?[(p.mode==='hub'?'本机 MiraiHub':'直连'), p.international&&p.mode!=='hub'?(p.region==='global'?'国际版':'国内版'):'',p.count+' 个模型'].filter(Boolean).join(' · '):p.auth
-          const status=p.error?'更新失败':p.enabled?'已启用':p.configured?'已停用':'未接入'
-          const menu=p.configured?accountMenu('platform',p.id,p.name,(p.enabled?action('refresh','更新模型'):'')+
-            action('connect','更新授权')+(p.enabled?action('enabled','停用'):'')+action('remove','移除','danger')):''
-          const main=p.enabled?action('models','查看模型'):p.configured?action('enabled','启用'):action('connect','接入')
-          return '<article data-platform="'+escapeHtml(p.id)+'"><div><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(info)+'</small></div>'+
-            '<div class="protocols">'+p.protocols.map(v=>protocolNames[v]).join(' · ')+'</div>'+
-            '<div><span class="badge" data-tone="'+(p.error?'error':p.enabled?'online':'idle')+'">'+status+'</span>'+
-            (p.enabled&&p.quota?action('balance','刷新额度'):'')+
-            '<div class="platform-balance" role="status">'+escapeHtml(platformBalances.get(p.id)||'')+'</div></div>'+
-            '<div class="pool-account-actions">'+main+menu+'</div>'+
-            (p.error?'<div class="platform-error">'+escapeHtml(p.error)+'</div>':'')+'</article>'
-        }).join('')
-      renderOverviewSources()
-    }
-    async function loadPlatforms(){
-      const version=++platformVersion
+    // Keep previously enabled routes manageable without offering new manual sign-ins.
+    let savedRevision=0
+    async function loadSavedConnections(){
+      const revision=++savedRevision
       try{
         const data=await json('/admin/platforms')
-        if(version===platformVersion)displayPlatforms(data)
-      }catch(error){$('platform-note').textContent=error.message}
+        if(revision!==savedRevision)return
+        const saved=(data.platforms||[]).filter(p=>p.configured)
+        $('saved-connections').hidden=!saved.length&&!data.locked
+        $('saved-list').innerHTML=data.locked?'无法读取旧版配置，请检查 Windows 用户权限。':saved.map(p=>
+          '<div data-saved="'+escapeHtml(p.id)+'"><span>'+escapeHtml(p.name)+' · '+(p.enabled?'已启用':'已停用')+'</span>'+
+          '<button class="btn" data-enable="'+(!p.enabled)+'">'+(p.enabled?'停用':'启用')+'</button>'+
+          '<button class="btn danger" data-remove>移除</button></div>').join('')
+      }catch(error){notice('无法检查旧版配置。'+error.message,true)}
     }
-    const platformDialog=$('platform-dialog'), platformForm=$('platform-form')
-    function platformFields(){
-      const p=platformState.platforms.find(p=>p.id===platformForm.dataset.id)
-      const hub=$('platform-mode').value==='hub'
-      $('platform-auth-note').textContent=hub?'仅填写绑定此平台的 MiraiHub 专用 Key，连接本机 127.0.0.1:8790。请勿填写平台原始凭据。':
-        '仅使用你有权使用的凭据。验证成功后会启用此平台，替换原有授权。模型调用与测试可能产生费用。'
-      $('platform-error').textContent=''
-      const fields=[{id:'key',label:hub?'MiraiHub 专用 Key':p.auth},...(hub?[]:p.fields||[])]
-      $('platform-fields').innerHTML=(!hub&&p.international?'<label>服务地区<select name="region"><option value="cn">国内版</option><option value="global">国际版</option></select></label>':'')+
-        fields.map(f=>'<label>'+escapeHtml(f.label)+'<input name="'+escapeHtml(f.id)+'" type="password" autocomplete="off" maxlength="8192" '+(['securityToken','quotaToken'].includes(f.id)?'':'required')+'></label>').join('')
-      if(platformForm.elements.region)platformForm.elements.region.value=p.region||'cn'
-    }
-    $('platform-mode').onchange=platformFields
-    $('platform-cancel').onclick=()=>platformDialog.close()
-    platformDialog.oncancel=e=>{if($('platform-save').disabled)e.preventDefault()}
-    platformDialog.onclose=()=>$('platform-fields').replaceChildren()
-    async function managePlatform(payload){
-      const data=await json('/admin/platforms',{method:'POST',body:JSON.stringify(payload)})
-      platformVersion++
-      if(payload.action!=='refresh')platformBalances.delete(payload.id)
-      displayPlatforms(data)
-      loadModels()
-    }
-    platformForm.onsubmit=async e=>{
-      e.preventDefault()
-      const payload={action:'connect',id:platformForm.dataset.id,...Object.fromEntries(new FormData(platformForm))}
-      const fields=Array.from(platformForm.elements)
-      fields.forEach(el=>el.disabled=true)
-      $('platform-error').textContent=''
-      $('platform-save').textContent='正在验证…'
-      try{
-        await managePlatform(payload)
-        platformDialog.close()
-        toast('已接入，模型目录正在更新')
-      }catch(error){$('platform-error').textContent=error.message}
-      finally{fields.forEach(el=>el.disabled=false);$('platform-save').textContent='验证并接入'}
-    }
-    $('platform-grid').onclick=async e=>{
-      const button=e.target.closest('[data-op]')
+    $('saved-list').onclick=async event=>{
+      const button=event.target.closest('button')
       if(!button)return
-      const id=button.closest('[data-platform]').dataset.platform, action=button.dataset.op
-      const p=platformState.platforms.find(p=>p.id===id)
-      if(action==='connect'){
-        platformForm.dataset.id=id
-        $('platform-title').textContent=(p.configured?'更新授权 · ':'接入 ')+p.name
-        $('platform-mode').value=p.mode||'direct'
-        platformFields()
-        platformDialog.showModal()
-        return
-      }
-      if(action==='models'){$('model-search').value='';switchSource(id);location.hash='#models';return}
-      if(action==='remove'&&!confirm('确认移除 '+p.name+' 的授权和模型？'))return
+      const id=button.closest('[data-saved]').dataset.saved
+      const remove=button.hasAttribute('data-remove')
+      if(remove&&!confirm('确认移除此旧版配置？移除后无法从当前界面重新添加。'))return
       button.disabled=true
-      const original=button.textContent
-      button.textContent='处理中…'
       try{
-        if(action==='balance'){
-          const result=await json('/admin/platforms/balance?id='+encodeURIComponent(id))
-          if(!button.isConnected)return
-          const value='剩余 '+result.remaining.toLocaleString('zh-CN')+(result.total==null?'':' / '+result.total.toLocaleString('zh-CN'))+' '+result.unit+' · '+new Date(result.updatedAt).toLocaleTimeString()+' 更新'
-          platformBalances.set(id,value)
-          button.closest('article').querySelector('.platform-balance').textContent=value
-        }else{
-          await managePlatform({id,action,enabled:!p.enabled})
-          toast(p.name+' 已更新')
-        }
-      }catch(error){notice(error.message,true);loadPlatforms()}
-      finally{button.disabled=false;button.textContent=original}
+        await json('/admin/platforms',{method:'POST',body:JSON.stringify({id,action:remove?'remove':'enabled',enabled:button.dataset.enable==='true'})})
+        loadSavedConnections()
+        loadModels()
+      }catch(error){notice(error.message,true)}
+      finally{button.disabled=false}
     }
     const accountPath='/admin/platforms/accounts'
     const accountRequest=body=>json(accountPath,{method:'POST',body:JSON.stringify(body)})
@@ -1148,6 +1056,9 @@
       accountRevision++
       accountState=data.groups
       const total=accountState.reduce((n,g)=>n+g.accounts.filter(a=>a.enabled).length,0)
+      $('direct-detail').textContent=accountState.filter(g=>g.accounts.some(a=>a.enabled)).map(g=>g.name).join('、')||'设备授权与多账号管理'
+      $('direct-badge').textContent=data.locked?'不可用':total?'已配置':'待登录'
+      renderOverviewSources()
       $('account-note').textContent=data.locked?'无法读取账号，请检查 Windows 用户权限。':
         '已启用 '+total+' 个账号 · '+(data.persistent?'授权由当前 Windows 用户加密保存':'授权仅本次运行有效')
       const active=accountState.filter(g=>g.method||g.accounts.length)
@@ -1187,7 +1098,13 @@
       try{
         const data=await json(accountPath)
         if(version===accountRevision)displayAccounts(data)
-      }catch(error){if(version===accountRevision)$('account-note').textContent=error.message}
+      }catch(error){
+        if(version!==accountRevision)return
+        $('account-note').textContent=error.message
+        $('direct-badge').textContent='不可用'
+        $('direct-detail').textContent='账号读取失败'
+        renderOverviewSources()
+      }
     }
     function stopLogin(){
       const flow=loginFlow
@@ -1286,7 +1203,7 @@
       {id:'free-llm',name:'Free-LLM Router',detail:'多供应商自动路由'},
       {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话'},
       {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型'},
-      ...Object.entries({bohrium:'玻尔',krowork:'KroWork',astudio:'讯飞星辰',minimax:'MiniMax Code',raccoon:'小浣熊',codearts:'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'模型平台'})),
+      ...Object.entries({bohrium:'玻尔',krowork:'KroWork',astudio:'讯飞星辰',minimax:'MiniMax Code',raccoon:'小浣熊',codearts:'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'旧版配置'})),
       ...Object.entries({'minimax-cn':'MiniMax Code 国内版','minimax-global':'MiniMax Code 国际版','krowork-cn':'KroWork 国内版','krowork-global':'KroWork 国际版','codearts-cn':'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'账号池'})),
       {id:'amd',name:'AMD Radeon',detail:'公开免费模型 · 需 AMD Key'},
       {id:'external',name:'扩展上游',detail:'OpenAI 兼容来源 · 可单独调用'},
@@ -1689,7 +1606,7 @@
         const result=await json(refresh?'/admin/models?refresh=1':'/admin/models')
         if(version!==modelLoadVersion)return
         modelsData=Array.isArray(result.data)?result.data:[]
-        loadPlatforms()
+        if(!document.querySelector('#account-groups :popover-open'))loadAccounts()
         if (sourceView!=='quwork' || refresh) loadQuwork(sourceView==='quwork')
         $('dashboard-model-count').textContent=String(modelsData.length)
         renderCCModels()
@@ -1847,7 +1764,7 @@
       else hideUpdatePrompt()
     }
     if(window.desktop){window.desktop.version().then(v=>{$('version').textContent=`当前版本 ${v}`;$('app-version').textContent=`PrivateServe  v${v}`});window.desktop.onUpdate(updateState);window.desktop.currentUpdate().then(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate();$('start-update').onclick=async()=>{hideUpdatePrompt();location.hash='#updates';$('start-update').disabled=true;try{updateState(await window.desktop.downloadUpdate())}finally{$('start-update').disabled=false}}}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
-    loadPlatforms()
+    loadAccounts()
     loadKeys().catch(e=>notice(e.message,true));loadHealth();loadWorkbuddyPool();loadSourcePool();loadExternal().then(()=>$('external-preset').onchange());setInterval(()=>{if(!document.hidden){loadHealth();if(!$('edit-dialog').open&&!document.querySelector('#workbuddy-pool :popover-open')){loadWorkbuddyPool();loadSourcePool(true)}}},15000);loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadQuwork();loadModels()
   </script>
 </body>

@@ -429,7 +429,7 @@ select:focus, input:focus { border-color: #d780a8; }
 .settings-actions { display: flex; align-items: center; gap: 15px; }
 .settings-actions span { color: var(--ink-3); font-size: 11px; }
 
-/* Connected platforms */
+/* Account sources */
 .source-accounts { margin-top: 14px; }
 .source-accounts .account-columns, .source-accounts article { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1.12fr) minmax(0,1fr) 108px; gap: 8px 14px; align-items: center; overflow-wrap: anywhere; }
 .source-accounts article { padding: 12px; font-size: 13px; }
@@ -441,7 +441,6 @@ select:focus, input:focus { border-color: #d780a8; }
 .source-accounts .pool-account-actions > .btn { padding: 0 6px; }
 .source-accounts .platform-error { grid-column: 1 / -1; }
 
-#platform-grid [data-op="balance"] { color: var(--accent-ink); font-size: 11px; border: none; padding: 0 6px; min-height: 26px; }
 @container workspace (max-width: 722px) {
   .source-accounts .account-columns { display: none; }
   .source-accounts article { grid-template-columns: minmax(0,1fr) 108px; padding: 14px 0; }
@@ -454,7 +453,6 @@ select:focus, input:focus { border-color: #d780a8; }
   .source-accounts .pool-account-actions { grid-column: 1; grid-row: auto; }
 }
 .protocols { display: block; font-size: 11px; color: var(--ink-2); }
-.platform-balance:not(:empty) { color: var(--ink-2); font-size: 11px; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .platform-error:not(:empty) { color: #b93244; margin-top: 8px; font-size: 12px; }
 .direct-group { padding: 18px 0; border-top: 1px solid var(--rule); }
 .direct-group header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -464,16 +462,16 @@ select:focus, input:focus { border-color: #d780a8; }
 .direct-group .source-actions .button { min-width: 80px; }
 .direct-balance { font-variant-numeric: tabular-nums; }
 .direct-balance strong { font-size: 17px; }
-#direct-help { padding-top: 12px; border-top: 1px solid var(--rule); }
-#direct-help summary { cursor: pointer; }
+#direct-help, #saved-connections { padding-top: 12px; border-top: 1px solid var(--rule); }
+#direct-block summary { cursor: pointer; }
+#saved-list > div { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+#saved-list span { margin-right: auto; }
 #account-note { margin: 6px 0 18px; }
-#device-dialog, #platform-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
-#device-dialog::backdrop, #platform-dialog::backdrop { background: #11172466; }
+#device-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
+#device-dialog::backdrop { background: #11172466; }
 #device-verify:not([hidden]), #device-roles:not(:empty) { display: grid; gap: 12px; text-align: center; margin-top: 16px; }
 #device-code { padding: 16px; color: var(--accent-ink); font-size: 24px; font-weight: 700; letter-spacing: .08em; background: var(--paper); border-radius: 10px; user-select: all; overflow-wrap: anywhere; }
 #device-roles button { white-space: normal; overflow-wrap: anywhere; }
-#platform-dialog label { display: grid; gap: 6px; font-size: 13px; margin: 14px 0 6px; }
-#platform-dialog input { width: 100%; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; }
 
 /* Desktop workspace */
 body, .shell, .main { min-height: var(--screen-height, 100vh); }
