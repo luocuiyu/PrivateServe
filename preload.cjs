@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('desktop', {
   quworkLogin: () => ipcRenderer.invoke('quwork:login'),
+  kroSignin: input => ipcRenderer.invoke('kro:signin', input),
   ccLayout: bounds => ipcRenderer.invoke('cc-switch:layout', bounds),
   onCCStatus: callback => ipcRenderer.on('cc-switch:status', (_event, value) => callback(value)),
   closeAction: action => ipcRenderer.invoke('window:close-action', action),

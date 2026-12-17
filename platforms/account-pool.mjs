@@ -147,14 +147,22 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     }) }
   }
 
-  async function authorize (input, group, port) {
+  // Only the Electron parent can start or submit an interactive KroWork login.
+  async function desktopLogin (input) {
+    await ready
+    if (locked) throw problem(409, '账号存储不可用，请检查 Windows 用户权限。')
+    if (!['begin', 'submit', 'cancel'].includes(input?.action)) throw problem(400, '无效的登录操作。')
+    return authorize(input, groups.find(g => g.source === 'krowork-cn'), undefined, true)
+  }
+
+  async function authorize (input, group, port, desktop = false) {
     const { action, session, choice } = input
     const auth = provider(group)
     if (action === 'begin') {
       if (sessions.size >= 4) throw problem(409, '请先完成或取消已有登录。')
       const browser = group.id === 'krowork' && input.method === 'browser'
         ? { port, client: input.clientId, savedClient: savedClient(group), register } : undefined
-      const flow = await auth.begin(group.id, group.region, input.startUrl, browser)
+      const flow = desktop ? auth.beginDesktop() : await auth.begin(group.id, group.region, input.startUrl, browser)
       if (sessions.size >= 4) {
         await flow.cancel?.()
         throw problem(409, '请先完成或取消已有登录。')
@@ -167,7 +175,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
       return { session: key, ...flow.prompt }
     }
     const flow = sessions.get(session)
-    if (!flow || flow.id !== group.id || flow.region !== group.region) throw problem(410, '授权已结束，请重新登录。')
+    if (!flow || !!flow.desktop !== desktop || flow.id !== group.id || flow.region !== group.region) throw problem(410, '授权已结束，请重新登录。')
     if (action === 'cancel') {
       clearTimeout(flow.timer)
       sessions.delete(session)
@@ -178,7 +186,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     flow.busy = true
     let saved = false
     try {
-      const result = await auth.poll(flow, choice)
+      const result = desktop ? await flow.submit(input.data) : await auth.poll(flow, choice)
       if (!result.grant) return result
       const grant = result.grant
       const uid = group.source + '-' + createHash('sha256').update(grant.subject).digest('hex').slice(0, 12)
@@ -335,5 +343,5 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
         }
       } }
   }
-  return { status, manage, catalog, ensure, supports, resolve, kroCallback }
+  return { status, manage, catalog, ensure, supports, resolve, kroCallback, desktopLogin }
 }

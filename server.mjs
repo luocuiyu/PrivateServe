@@ -43,6 +43,14 @@ const quwork = createQuwork(DATA_DIR)
 const connected = createPlatforms(DATA_DIR)
 if (process.send) {
   process.on('message', message => {
+    if (message?.type === 'kro-signin') {
+      const respond = (result, error) => {
+        if (process.connected) process.send({ id: message.id, result, error }, () => {})
+      }
+      connected.accounts.desktopLogin(message.input).then(result => respond(result),
+        error => respond(null, error.status ? error.message : 'KroWork 登录失败，请检查本机账号存储。'))
+      return
+    }
     if (message?.type !== 'quwork-login') return
     const reply = error => {
       if (process.connected) process.send({ id: message.id, error }, () => {})

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { problem } from './adapters.mjs'
 import { beginKroBrowser, validClient, verifyKroIdentity } from './krowork-login.mjs'
+import { createKroPlugin } from './kro-plugin.mjs'
 
 const bundledClients = createRequire(import.meta.url)('./krowork-clients.json')
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code'
@@ -151,6 +152,8 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     return choices
   }
 
+  const kroPlugin = createKroPlugin(provider('krowork', 'cn'), call, now)
+
   async function exchange (id, region, data, old, browserClient = old?.browserClient, nonce) {
     if (!valid(data.access_token) || String(data.token_type).toLowerCase() !== 'bearer' ||
       !(data.expires_in > 0 && data.expires_in < 31536000)) throw invalid()
@@ -178,7 +181,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     }
     if (!valid(String(subject ?? '')) || (old && old.subject !== String(subject))) throw invalid()
     return { config, subject: String(subject), name: String(info.user_name || info.name || info.preferred_username || subject).slice(0, 50),
-      refresh, expires, browserClient }
+      refresh, expires, browserClient, plugin: false }
   }
 
   async function poll (flow, choice) {
@@ -218,6 +221,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
 
   async function renew (account) {
     const { id, region } = account.config
+    if (id === 'krowork' && region === 'cn' && account.plugin) return kroPlugin.renew(account)
     const p = provider(id, region)
     const client = account.browserClient || p?.client
     if (!account.refresh || !client) throw problem(401, '此账号需要重新登录。')
@@ -225,5 +229,5 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     if (p.audience) fields.audience = p.audience
     return exchange(id, region, await call(p.token, fields), account)
   }
-  return { availability, begin, poll, renew }
+  return { availability, begin, poll, renew, beginDesktop: kroPlugin.begin }
 }

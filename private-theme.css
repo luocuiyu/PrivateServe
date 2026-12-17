@@ -505,8 +505,23 @@ select:focus, input:focus { border-color: #d780a8; }
 #saved-list > div { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 #saved-list span { margin-right: auto; }
 #account-note { margin: 6px 0 18px; }
-#device-dialog, #kro-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
-#device-dialog::backdrop, #kro-dialog::backdrop { background: #11172466; }
+#device-dialog, #kro-dialog, #kro-signin { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
+#device-dialog::backdrop, #kro-dialog::backdrop, #kro-signin::backdrop { background: #11172466; }
+#kro-signin { max-height: calc(var(--screen-height, 100vh) - 30px); }
+#kro-signin h2 { margin: 0; font-size: 17px; }
+.kro-modes { display: flex; gap: 4px; margin: 16px 0 0; padding: 4px; border-radius: 10px; background: var(--paper); }
+.kro-modes button { flex: 1; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); min-height: 32px; font-weight: 600; }
+.kro-modes [aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 4px #2521341a; color: var(--accent-ink); }
+#kro-signin fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#kro-signin label { display: block; margin: 14px 0 6px; font-weight: 600; }
+#kro-signin input { font-size: 13px; min-width: 0; width: 100%; min-height: 38px; background: white; border-color: var(--rule-strong); }
+#kro-signin input:focus { border-color: var(--accent); }
+#kro-signin input:disabled, #kro-signin input:read-only { background: var(--paper); color: var(--ink-3); }
+#kro-signin .hint { margin: 12px 0; line-height: 1.6; }
+#kro-message { font-size: 12px; margin: 10px 0 0; color: var(--ok); }
+#kro-message[data-error="true"] { color: var(--bad); }
+#kro-message:empty { display: none; }
+#kro-submit { min-width: 90px; }
 #kro-dialog { width: min(500px,94vw); }
 #kro-dialog label { display: block; font-weight: 600; margin: 16px 0 6px; }
 #kro-dialog input { width: 100%; min-width: 0; font-size: 12px; }
