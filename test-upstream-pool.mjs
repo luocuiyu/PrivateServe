@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { freeAmdModel, amdCatalog } from './amd-adapter.mjs'
-import { createWorkbuddyPool } from './workbuddy-pool.mjs'
+import { createWorkbuddyCredits, createWorkbuddyPool } from './workbuddy-pool.mjs'
 
 const freeDetail = {
   model: {
@@ -32,6 +32,42 @@ test('AMD catalog accepts only verified public free cards', async () => {
   assert.deepEqual(models.map(model => model.id), ['amd/Qwen4-35B-A3B'])
   assert.equal(models[0].max_input, 1048576)
   assert.equal(freeAmdModel({ model: { ...freeDetail.model, enabled: false } }), null)
+})
+
+test('WorkBuddy credits belong to the account ID even for identical names in the same region', async () => {
+  const a = { id: 'a', region: 'cn', name: '工作', remaining: 0 }
+  const b = { ...a, id: 'b', remaining: 125.5 }
+  const queried = []
+  const credits = createWorkbuddyCredits(account => account.id, async account => {
+    queried.push(account.id)
+    if (account.failed) throw new Error('unavailable')
+    return { remaining: account.remaining }
+  })
+  const [first, second] = await Promise.all([credits(a), credits(b)])
+  assert.equal(first.accountId, 'a')
+  assert.equal(first.remaining, 0)
+  assert.equal(second.accountId, 'b')
+  assert.equal(second.remaining, 125.5)
+  assert.equal(await credits({ ...b, name: '新名称' }), second)
+  await assert.rejects(credits({ ...a, failed: true }, true), /unavailable/)
+  assert.equal(await credits(b), second)
+  assert.equal((await credits({ ...a, remaining: 20 })).remaining, 20)
+  assert.deepEqual(queried, ['a', 'b', 'a', 'a'])
+})
+
+test('WorkBuddy coalesces simultaneous queries and a removed account cannot repopulate the cache', async () => {
+  const pending = []
+  const credits = createWorkbuddyCredits(a => a.id, () => new Promise(resolve => pending.push(resolve)))
+  const account = { id: 'one' }
+  const old = credits(account)
+  assert.equal(credits(account, true), old)
+  credits.invalidate(account.id)
+  const current = credits(account)
+  pending[1]({ remaining: 90 })
+  await current
+  pending[0]({ remaining: 120 })
+  await old
+  assert.equal((await credits(account)).remaining, 90)
 })
 
 test('WorkBuddy pool rotates and retries another account on rate limit', async () => {

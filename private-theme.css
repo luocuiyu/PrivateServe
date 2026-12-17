@@ -175,7 +175,29 @@ select:focus, input:focus { border-color: #d780a8; }
 .pool-account { border-top-color: #f2e9ef; }
 .pool-account-main strong { color: var(--ink); }
 .pool-next { background: var(--ok-soft); color: var(--ok); }
-.workbuddy-block > .kbot-usage { margin-bottom: 16px; }
+#workbuddy-credits { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,335px),1fr)); gap: 10px; margin: 12px 0 16px; }
+.wb-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 16px; border: 1px solid #f0d7e4; border-radius: 12px; background: #fff7fa; }
+.wb-card > div, .wb-identity, .wb-balance { min-width: 0; overflow-wrap: anywhere; }
+.wb-identity { display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; }
+.wb-card small, .wb-card code, .wb-balance small { color: var(--ink-3); font-size: 11px; }
+.wb-balance { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wb-balance strong { color: var(--accent-ink); font-size: 17px; }
+.wb-card .wb-balance strong { font-size: 21px; }
+.wb-balance small { display: block; }
+.wb-error, #workbuddy-pool .wb-error { color: var(--bad); }
+#workbuddy-pool .pool-account { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; padding: 13px 0; }
+#workbuddy-pool .pool-account:last-child { padding-bottom: 0; }
+#workbuddy-pool .pool-account-main { gap: 3px 8px; }
+#workbuddy-pool .wb-identity { width: 100%; }
+#workbuddy-pool .pool-next { padding: 2px 7px; }
+@container workspace (max-width: 815px) {
+  #workbuddy-pool .pool-account { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #workbuddy-pool .pool-account-actions { grid-column: 1 / -1; }
+}
+@container workspace (max-width: 510px) {
+  #workbuddy-pool .pool-account { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .workbuddy-block .pool-heading { flex-wrap: wrap; gap: 4px; }
+}
 .workbuddy-block > .pool-panel { margin-bottom: 16px; }
 .account-panel .block-note { line-height: 1.65; margin: 8px 0; white-space: normal; }
 .account-panel .source-actions { flex-wrap: wrap; }

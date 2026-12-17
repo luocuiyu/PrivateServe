@@ -1,5 +1,28 @@
 const RETRYABLE_STATUS = new Set([401, 402, 403, 429])
 
+// Account IDs include the region's vault path. Never cache by region or display name.
+export function createWorkbuddyCredits (accountId, readCredits) {
+  const cache = new Map()
+  function credits (account, force = false) {
+    const id = accountId(account)
+    const cached = cache.get(id)
+    if (cached?.pending) return cached.pending
+    if (!force && cached && Date.now() - cached.updatedAt < 60000) return Promise.resolve(cached)
+    const pending = readCredits(account).then(value => {
+      const result = { ...value, accountId: id, updatedAt: Date.now() }
+      if (cache.get(id)?.pending === pending) cache.set(id, result)
+      return result
+    }).catch(error => {
+      if (cache.get(id)?.pending === pending) cache.delete(id)
+      throw error
+    })
+    cache.set(id, { pending })
+    return pending
+  }
+  credits.invalidate = id => cache.delete(id)
+  return credits
+}
+
 export function createWorkbuddyPool ({ credentials, refresh, send }) {
   const cursors = new Map()
   const activity = new Map()

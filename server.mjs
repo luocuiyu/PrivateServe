@@ -25,7 +25,7 @@ import { readAccount as readKbotAccount } from './kbot-adapter/src/account.mjs'
 import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUsage } from './kbot-adapter/src/harness.mjs'
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
-import { createWorkbuddyPool } from './workbuddy-pool.mjs'
+import { createWorkbuddyCredits, createWorkbuddyPool } from './workbuddy-pool.mjs'
 import { createSourcePoolRouter, normalizePoolModels, normalizePoolGroups, supportsResponses } from './source-pool.mjs'
 import { createUsage } from './gateway-usage.mjs'
 import { UPSTREAM_PRESETS, validateUpstream, normalizeUpstreamModels, externalModelId, resolveExternalModel, discoverUpstreamModels, sendUpstreamChat } from './external-upstreams.mjs'
@@ -482,13 +482,8 @@ function chatHeaders (cred) {
   return headers
 }
 
-const workbuddyCreditsCache = new Map()
-async function workbuddyCredits (region, force = false) {
-  const cached = workbuddyCreditsCache.get(region)
-  if (!force && cached && Date.now() - cached.at < 60000) return cached.value
-  if (force) workbuddyCreditsCache.delete(region)
-  const account = selectedAccount(region)
-  if (!account) throw new Error(`尚未登录 WorkBuddy ${region === 'cn' ? '国内版' : '国际版'}。`)
+const workbuddyCredits = createWorkbuddyCredits(accountId, async account => {
+  const { region } = account
   const cred = await refreshIfNeeded(account)
   const endpoint = region === 'cn'
     ? 'https://www.workbuddy.cn/billing/meter/get-user-resource-summary'
@@ -501,17 +496,16 @@ async function workbuddyCredits (region, force = false) {
   let doc
   try { doc = JSON.parse(response.body) } catch { throw new Error(`积分接口返回 HTTP ${response.status}，响应不是 JSON。`) }
   if (response.status !== 200 || doc.code !== 0) throw new Error(`积分接口返回 HTTP ${response.status}：${doc.msg || doc.message || '查询失败'}`)
-  let value
   if (region === 'cn') {
+    if (doc.data?.TotalCredits == null || !Number.isFinite(Number(doc.data.TotalCredits))) throw new Error('未获取到剩余积分。')
     const groups = (Array.isArray(doc.data?.CreditGroups) ? doc.data.CreditGroups : []).filter(group => Number(group.CycleTotalCapacity) > 0)
-    value = { region, remaining: Number(doc.data?.TotalCredits ?? 0), total: groups.reduce((sum, group) => sum + Number(group.CycleTotalCapacity || 0), 0), groups: groups.map(group => ({ name: group.Name, remaining: Number(group.CycleRemainCapacity || 0), total: Number(group.CycleTotalCapacity || 0) })) }
+    return { region, remaining: Number(doc.data.TotalCredits), total: groups.reduce((sum, group) => sum + Number(group.CycleTotalCapacity || 0), 0), groups: groups.map(group => ({ name: group.Name, remaining: Number(group.CycleRemainCapacity || 0), total: Number(group.CycleTotalCapacity || 0) })) }
   } else {
-    const accounts = Array.isArray(doc.data?.Response?.Data?.Accounts) ? doc.data.Response.Data.Accounts : []
-    value = { region, remaining: accounts.reduce((sum, item) => sum + Number(item.CycleCapacityRemainPrecise || 0), 0), total: accounts.reduce((sum, item) => sum + Number(item.CycleCapacitySizePrecise || 0), 0), groups: accounts.map(item => ({ name: item.PackageName || '套餐', remaining: Number(item.CycleCapacityRemainPrecise || 0), total: Number(item.CycleCapacitySizePrecise || 0), resetAt: item.CycleEndTime })) }
+    const accounts = doc.data?.Response?.Data?.Accounts
+    if (!Array.isArray(accounts) || accounts.some(item => item.CycleCapacityRemainPrecise == null || !Number.isFinite(Number(item.CycleCapacityRemainPrecise)))) throw new Error('未获取到剩余积分。')
+    return { region, remaining: accounts.reduce((sum, item) => sum + Number(item.CycleCapacityRemainPrecise), 0), total: accounts.reduce((sum, item) => sum + Number(item.CycleCapacitySizePrecise || 0), 0), groups: accounts.map(item => ({ name: item.PackageName || '套餐', remaining: Number(item.CycleCapacityRemainPrecise), total: Number(item.CycleCapacitySizePrecise || 0), resetAt: item.CycleEndTime })) }
   }
-  workbuddyCreditsCache.set(region, { at: Date.now(), value })
-  return value
-}
+})
 
 function streamChat (cred, body, signal) {
   return new Promise((resolve, reject) => {
@@ -2078,7 +2072,6 @@ const server = http.createServer((req, res) => {
           settings.selected[input.region] = input.selectedId
         }
         writePoolSettings(settings)
-        if (input.region) workbuddyCreditsCache.delete(input.region)
         writeJson(res, 200, { ok: true })
       }).catch(error => writeJson(res, 400, { error: error.message }))
       return
@@ -2112,7 +2105,7 @@ const server = http.createServer((req, res) => {
         writePoolSettings(settings)
         vaultCache = null
         catalogCache.at = 0
-        workbuddyCreditsCache.delete(account.region)
+        workbuddyCredits.invalidate(accountMatch[1])
         writeJson(res, 200, { ok: true })
       } catch (error) { writeJson(res, 500, { error: error.message }) }
       return
@@ -2233,7 +2226,22 @@ const server = http.createServer((req, res) => {
       return
     }
     if (route === '/admin/workbuddy/credits' && req.method === 'GET') {
-      Promise.allSettled(['cn', 'global'].map(region => workbuddyCredits(region, url.searchParams.get('refresh') === '1'))).then(results => {
+      const force = url.searchParams.get('refresh') === '1'
+      const id = url.searchParams.get('accountId')
+      if (id !== null) {
+        const vault = credentials()
+        const account = [...vault.cn, ...vault.global].find(item => accountId(item) === id)
+        if (!account) { writeJson(res, 404, { error: '账号不存在。' }); return }
+        workbuddyCredits(account, force).then(value => writeJson(res, 200, value))
+          .catch(error => writeJson(res, 502, { error: error.message }))
+        return
+      }
+      // Keep the original per-region response for clients without an account selector.
+      Promise.allSettled(['cn', 'global'].map(async region => {
+        const account = selectedAccount(region)
+        if (!account) throw new Error(`尚未登录 WorkBuddy ${region === 'cn' ? '国内版' : '国际版'}。`)
+        return workbuddyCredits(account, force)
+      })).then(results => {
         writeJson(res, 200, { regions: Object.fromEntries(results.map((result, index) => {
           const region = ['cn', 'global'][index]
           return [region, result.status === 'fulfilled' ? { available: true, ...result.value } : { available: false, message: result.reason.message }]
