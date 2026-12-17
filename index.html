@@ -48,7 +48,7 @@
     <section class="view" id="overview" aria-labelledby="overview-title">
       <div class="page-head hero-head">
         <div class="page-head-text"><p class="overline" id="welcome-state">✦ 正在连接本机服务</p><h1 id="overview-title">你的模型，就位啦。</h1><p class="lead">把分散的模型来源，收进同一个本机入口。</p><div class="hero-actions"><a class="button primary" href="#sources" data-source-tab="external">添加上游 <span aria-hidden="true">→</span></a><a class="button" href="#models" data-catalog="all">浏览模型</a></div></div>
-        <span class="hero-sticker">仅在本机 ♥</span><img class="hero-art" src="/brand-icon.png" alt="">
+        <img class="hero-art" src="/brand-icon.png" alt="">
       </div>
       <div class="dashboard-grid" aria-label="运行摘要">
         <div class="dashboard-stat"><span>本机服务</span><strong id="service-state">检测中</strong><small id="uptime">正在连接…</small></div>
@@ -66,20 +66,28 @@
         <section class="block" aria-labelledby="sources-title">
           <div class="block-head"><h2 id="sources-title">模型来源</h2><a class="text-link" href="#models">全部模型 <span aria-hidden="true">→</span></a></div>
           <div class="source-list">
-            <div class="source-row"><div class="source-row-text"><strong>WorkBuddy</strong><small id="accounts">读取中…</small></div><span class="badge" id="upstream-badge">检测中</span></div>
+            <a class="source-row" href="#sources" data-source-tab="workbuddy"><div class="source-row-text"><strong>WorkBuddy</strong><small id="accounts">读取中…</small></div><span class="badge" id="upstream-badge">检测中</span></a>
             <div id="workbuddy-credits"></div>
-            <div class="pool-panel"><div class="pool-heading"><strong>WorkBuddy 账号池</strong><small>账号名称会显示在模型名称前</small></div><div class="pool-controls"><label><input id="wb-multi" type="checkbox"> 启用多账号</label><label><input id="wb-rotate" type="checkbox"> 自动轮换</label><label>添加到 <select id="wb-region"><option value="cn">国内版</option><option value="global">国际版</option></select></label><button class="button" id="wb-login" type="button">添加账号</button></div><span id="wb-login-status" role="status" aria-live="polite"></span><div id="workbuddy-pool" class="pool-regions" aria-live="polite">正在读取账号池…</div></div>
+            <div class="pool-panel">
+              <div class="pool-controls">
+                <label><input id="wb-multi" type="checkbox"> 启用多账号</label>
+                <label><input id="wb-rotate" type="checkbox"> 自动轮换</label>
+                <label class="wb-region">添加到 <select id="wb-region"><option value="cn">国内版</option><option value="global">国际版</option></select></label>
+                <button class="button primary" id="wb-login" type="button">添加账号</button>
+              </div>
+              <span id="wb-login-status" role="status" aria-live="polite"></span>
+              <div id="workbuddy-pool" class="pool-regions" aria-live="polite">正在读取账号池…</div>
+            </div>
             <div class="source-row"><div class="source-row-text"><strong>Kilo 免费模型</strong><small id="kilo-detail">检测公开接口…</small></div><span class="badge" id="kilo-badge">检测中</span></div>
             <div class="source-row"><div class="source-row-text"><strong>Free-LLM Router</strong><small id="free-llm-detail">正在启动…</small></div><span class="badge" id="free-llm-badge">检测中</span></div>
             <div class="source-row"><div class="source-row-text"><strong>本机 OpenCode</strong><small id="opencode-detail">正在连接本机服务…</small></div><span class="badge" id="opencode-badge">检测中</span></div>
-            <div class="source-row"><div class="source-row-text"><strong>夸克 KBot</strong><small id="kbot-detail">正在检查夸克登录状态…</small></div><span class="badge" id="kbot-badge">检测中</span></div>
-            <div class="source-row"><div class="source-row-text"><strong>QuWork</strong><small id="quwork-detail">正在检查连接…</small></div><span class="badge" id="quwork-badge">检查中</span></div>
+            <a class="source-row" href="#sources" data-source-tab="kbot"><div class="source-row-text"><strong>夸克 KBot</strong><small id="kbot-detail">正在检查夸克登录状态…</small></div><span class="badge" id="kbot-badge">检测中</span></a>
+            <a class="source-row" href="#sources" data-source-tab="quwork"><div class="source-row-text"><strong>QuWork</strong><small id="quwork-detail">正在检查连接…</small></div><span class="badge" id="quwork-badge">检查中</span></a>
             <a class="source-row" href="#sources" data-source-tab="platforms"><div class="source-row-text"><strong>模型平台</strong><small id="platform-detail">正在读取…</small></div><span class="badge" id="platform-badge">检查中</span></a>
             <div class="source-row"><div class="source-row-text"><strong>AMD Radeon 免费模型</strong><small id="amd-detail">正在读取公开免费目录…</small></div><span class="badge" id="amd-badge">检测中</span></div>
-            <div class="source-row"><div class="source-row-text"><strong>扩展上游</strong><small id="external-detail">正在读取已添加来源…</small></div><span class="badge" id="external-badge">检测中</span></div>
-            <div class="source-row"><div class="source-row-text"><strong>多来源模型池</strong><small id="source-pool-detail">尚未配置路由…</small></div><span class="badge" id="source-pool-badge">待配置</span></div>
+            <a class="source-row" href="#sources" data-source-tab="external"><div class="source-row-text"><strong>扩展上游</strong><small id="external-detail">正在读取已添加来源…</small></div><span class="badge" id="external-badge">检测中</span></a>
+            <a class="source-row" href="#pool"><div class="source-row-text"><strong>多来源模型池</strong><small id="source-pool-detail">尚未配置路由…</small></div><span class="badge" id="source-pool-badge">待配置</span></a>
           </div>
-          <div class="source-actions"><button class="button" type="button" data-source-tab="kbot">管理夸克 KBot 账号</button></div>
           <div class="source-actions"><label class="button file-button">导入 WorkBuddy 凭据<input id="wb-import" type="file" accept=".json,application/json"></label><a class="text-link" id="free-llm-settings" href="#" target="_blank" rel="noopener" hidden>配置供应商 Key <span aria-hidden="true">↗</span></a></div>
           <form class="source-actions" id="amd-key-form"><label class="sr-only" for="amd-key">AMD Radeon API Key</label><input id="amd-key" type="password" autocomplete="off" placeholder="AMD Radeon API Key"><button class="button" type="submit">保存 AMD Key</button><button class="button danger" id="amd-key-remove" type="button" hidden>移除 Key</button><a class="text-link" href="https://developer.amd.com.cn/radeon/profile" target="_blank" rel="noopener">获取免费 Key <span aria-hidden="true">↗</span></a></form>
         </section>
@@ -99,7 +107,8 @@
           </section>
           <section class="block shortcuts">
             <h2>快捷操作</h2>
-            <a href="#sources" data-source-tab="external">添加上游</a>
+            <a href="#sources" data-source-tab="platforms">接入模型平台</a>
+            <a href="#sources" data-source-tab="external">添加扩展上游</a>
             <a href="#keys">管理 API 密钥</a>
             <a href="#switch">接入 CC Switch</a>
           </section>
@@ -107,7 +116,16 @@
       </div>
     </section>
 
-    <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">来源管理 / 连接概况</p><h1 id="sources-page-title">来源与账号</h1><p class="lead">查看各来源的连接状态，管理 WorkBuddy、QuWork 和夸克 KBot 账号与扩展上游。</p></div></div><div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面"><button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button><button type="button" data-source-view="workbuddy" role="tab" aria-selected="false">WorkBuddy 账号</button><button type="button" data-source-view="quwork" role="tab" aria-selected="false">QuWork 账号</button><button type="button" data-source-view="kbot" role="tab" aria-selected="false">夸克 KBot 账号</button><button type="button" data-source-view="platforms" role="tab" aria-selected="false">模型平台</button><button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button></div><div id="sources-layout" class="sources-layout">
+    <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><h1 class="sr-only" id="sources-page-title">来源与账号</h1>
+      <div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面">
+        <button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button>
+        <button type="button" data-source-view="workbuddy" role="tab" aria-selected="false">WorkBuddy</button>
+        <button type="button" data-source-view="quwork" role="tab" aria-selected="false">QuWork</button>
+        <button type="button" data-source-view="kbot" role="tab" aria-selected="false">夸克 KBot</button>
+        <button type="button" data-source-view="platforms" role="tab" aria-selected="false">模型平台</button>
+        <button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button>
+      </div>
+      <div id="sources-layout" class="sources-layout">
       <section class="block" id="platform-block" aria-labelledby="platform-heading" hidden>
         <div class="block-head"><h2 id="platform-heading">模型平台</h2></div>
         <p id="platform-note" class="block-note" role="status">正在检查授权…</p>
@@ -130,30 +148,40 @@
         </div>
       </section>
       <section class="block account-panel" id="quwork-block" aria-labelledby="quwork-title" hidden>
-        <div class="block-head"><h2 id="quwork-title">QuWork 账号</h2><span class="badge" id="quwork-state">未连接</span></div>
-        <p class="block-note" id="quwork-summary" role="status"></p>
-        <div class="source-actions">
-          <button type="button" class="button primary" id="quwork-login" hidden>网页登录</button>
-          <a class="button" id="quwork-models" href="#models" data-catalog="quwork" hidden>查看模型</a>
-          <button type="button" class="button" id="quwork-refresh" hidden>刷新全部积分</button>
-          <button type="button" class="button" id="quwork-all" hidden>全部签到</button>
-          <button type="button" class="button danger" id="quwork-clear" hidden>清除损坏的凭据</button>
-        </div>
-        <div id="quwork-checkin-status" role="status" aria-live="polite" aria-atomic="true"></div>
-        <div class="pool-panel" id="quwork-options" hidden>
-          <div class="quwork-options">
-            <label><input type="checkbox" id="quwork-rotate"> 自动轮换与故障切换</label>
-            <label>账号策略<select id="quwork-strategy"><option value="round-robin">顺序轮换</option><option value="balance">剩余积分最多优先</option><option value="expiry">积分最早到期优先</option></select></label>
-            <label><input type="checkbox" id="quwork-auto"> 每日自动签到</label>
+        <header class="account-heading">
+          <div>
+            <div class="account-title"><h2 id="quwork-title">QuWork 账号</h2><span class="badge" id="quwork-state">未连接</span></div>
+            <p class="block-note" id="quwork-summary" role="status"></p>
           </div>
-          <p class="block-note">指定账号会关闭轮换。积分策略仅使用可查询的余额或明确的到期时间，资料不足时按顺序轮换。自动签到按北京时间每天检查一次。</p>
+          <div class="source-actions">
+            <a class="button" id="quwork-models" href="#models" data-catalog="quwork" hidden>查看模型</a>
+            <button type="button" class="button" id="quwork-refresh" hidden>刷新全部积分</button>
+            <button type="button" class="button" id="quwork-all" hidden>全部签到</button>
+            <button type="button" class="button primary" id="quwork-login" hidden>网页登录</button>
+            <button type="button" class="button danger" id="quwork-clear" hidden>清除损坏的凭据</button>
+          </div>
+        </header>
+        <div id="quwork-checkin-status" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div id="quwork-options" hidden>
           <div id="quwork-list"></div>
+          <details class="account-setting">
+            <summary>轮换与自动签到<span id="quwork-policy"></span></summary>
+            <div class="quwork-options">
+              <label><input type="checkbox" id="quwork-rotate"> 自动轮换与故障切换</label>
+              <label>账号策略<select id="quwork-strategy"><option value="round-robin">顺序轮换</option><option value="balance">剩余积分最多优先</option><option value="expiry">积分最早到期优先</option></select></label>
+              <label><input type="checkbox" id="quwork-auto"> 每日自动签到</label>
+            </div>
+            <p class="block-note">指定账号后停止轮换。积分或到期时间未知时按顺序轮换。自动签到每天按北京时间检查一次。</p>
+          </details>
         </div>
-        <form class="source-actions" id="quwork-form">
-          <label for="quwork-token">模型令牌</label>
-          <input id="quwork-token" type="password" autocomplete="off" required maxlength="8192" placeholder="粘贴自己的 QuWork 模型令牌">
-          <button class="button" type="submit">保存并获取模型</button>
-        </form>
+        <details class="account-setting" id="quwork-manual">
+          <summary>使用模型令牌接入<span>仅调用模型</span></summary>
+          <form class="source-actions" id="quwork-form">
+            <label for="quwork-token">模型令牌</label>
+            <input id="quwork-token" type="password" autocomplete="off" required maxlength="8192" placeholder="粘贴自己的 QuWork 模型令牌">
+            <button class="button" type="submit">保存并获取模型</button>
+          </form>
+        </details>
         <p class="block-note" id="quwork-storage"></p>
       </section>
     </div></section>
@@ -206,11 +234,11 @@
     </section>
 
     <section class="view" id="models" aria-labelledby="models-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">模型目录</h1><p class="lead">跨来源查找模型，收藏常用的调用 ID。</p></div><div class="page-actions"><button class="button primary" id="test-all" type="button" disabled>测试全部</button><button class="button" id="refresh-models" type="button">刷新目录</button></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">模型目录</h1><p class="lead">跨来源查找模型，收藏常用的调用 ID。</p></div><div class="page-actions"><button class="button" id="test-all" type="button" disabled>测试全部</button><button class="button primary" id="refresh-models" type="button">刷新目录</button></div></div>
       <div class="source-tabs" id="model-sources" role="tablist" aria-label="模型来源"></div>
       <section class="catalog" aria-labelledby="active-source-title">
-        <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p><p class="catalog-count"><span id="source-count">—</span></p></div><label class="search-box"><span aria-hidden="true"></span><span class="sr-only">搜索模型</span><input id="model-search" type="search" placeholder="搜索名称、ID 或厂商"></label></div>
-        <div class="catalog-tools"><div id="workbuddy-regions" class="segmented" aria-label="WorkBuddy 版本" hidden><button type="button" data-region="all" class="active">全部</button><button type="button" data-region="cn">国内版</button><button type="button" data-region="global">国际版</button></div><div class="vendor-toolbar"><span id="vendor-summary" class="vendor-summary">目录加载中</span><label class="vendor-select"><span>厂商</span><span id="vendor-selected-icon" class="vendor-icon" aria-hidden="true"><img src="/vendor-icons/generic.svg" alt=""></span><select id="vendor-filter" aria-label="筛选模型厂商"><option value="all">全部厂商</option></select></label></div></div>
+        <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p></div><label class="search-box"><span aria-hidden="true"></span><span class="sr-only">搜索模型</span><input id="model-search" type="search" placeholder="搜索名称、ID 或厂商"></label></div>
+        <div class="catalog-tools"><div id="workbuddy-regions" class="segmented" aria-label="WorkBuddy 版本" hidden><button type="button" data-region="all" class="active">全部</button><button type="button" data-region="cn">国内版</button><button type="button" data-region="global">国际版</button></div><div class="vendor-toolbar"><label class="vendor-select"><span>厂商</span><span id="vendor-selected-icon" class="vendor-icon" aria-hidden="true"><img src="/vendor-icons/generic.svg" alt=""></span><select id="vendor-filter" aria-label="筛选模型厂商"><option value="all">全部厂商</option></select></label></div></div>
         <div class="catalog-meta"><span id="test-progress" aria-live="polite">目录由上游实时提供</span><span id="visible-count"></span></div>
         <div id="models-list" class="model-groups" role="tabpanel">正在读取上游模型目录…</div>
         <nav id="models-pagination" class="models-pagination" aria-label="模型目录分页" hidden></nav>
@@ -365,7 +393,9 @@
         const badge = row.querySelector('.badge')
         const label = badge.textContent
         badge.dataset.tone = ['已连接','已配置'].includes(label) ? 'online' : label === '不可用' ? 'error' : 'idle'
-        const item = document.createElement('div')
+        const item = document.createElement('a')
+        item.href = row.getAttribute('href') || '#sources'
+        item.onclick = () => showSourceView(row.dataset.sourceTab || 'status')
         item.className = 'overview-source'
         const name = row.querySelector('strong').cloneNode(true)
         name.title = row.querySelector('small').textContent
@@ -399,10 +429,10 @@
     renderOverviewSources()
     const workbuddyBlock=document.createElement('section')
     workbuddyBlock.className='block workbuddy-block'
-    workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 积分</h2><button type="button" class="button" id="wb-refresh">刷新全部积分</button></div><p class="block-note" id="wb-credit-status" role="status"></p>'
+    workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 账号池</h2><button type="button" class="button" id="wb-refresh">刷新全部积分</button></div><p class="block-note" id="wb-credit-status" role="status"></p>'
     workbuddyBlock.append($('workbuddy-credits'),sourceList.querySelector('.pool-panel'))
     const importAction=$('wb-import').closest('.source-actions')
-    workbuddyBlock.append($('wb-import').closest('label'))
+    workbuddyBlock.querySelector('.pool-controls').append($('wb-import').closest('label'))
     $('sources-layout').insertBefore(workbuddyBlock,externalBlock)
     if(!importAction.children.length)importAction.remove()
     let sourceView='status'
@@ -563,7 +593,7 @@
               <div class="pool-account-actions">
                 <button class="btn" data-refresh-account="${id}" aria-label="刷新 ${label} ${id} 的积分">刷新积分</button>
                 <button class="btn" data-select-account="${id}" data-region="${region}" ${rotating||account.selected?'disabled':''}>指定</button>
-                <button class="btn" data-rename-account="${id}" data-name="${label}">命名</button>
+                <button class="btn" data-rename-account="${id}" data-name="${label}">重命名</button>
                 <button class="btn danger" data-remove-account="${id}">移除</button>
               </div>
             </div>`
@@ -712,7 +742,7 @@
     function accountRow(account, state) {
       const selected = account.id === state.selectedId
       const details = [account.models+' 个模型']
-      if (account.lastStatus) details.push('上次请求 HTTP '+account.lastStatus)
+      if (account.lastStatus) details.push(account.lastStatus===200?'上次请求成功':'上次请求 HTTP '+account.lastStatus)
       if (account.coolingUntil) details.push('冷却至 '+new Date(account.coolingUntil).toLocaleTimeString('zh-CN'))
       const result = checkinResults.get(account.id)
       const reward = result && result.state!=='failed' ? result : account.reward
@@ -728,7 +758,7 @@
         }
         if (state.rotate || !selected) actions.push(button('select','指定'))
       }
-      actions.push(button('rename','命名'),button('enabled',account.enabled?'停用':'启用'),button('remove','移除',true))
+      const management=button('rename','重命名')+button('enabled',account.enabled?'停用':'启用')+button('remove','移除',true)
       const feedback = result || reward
       const signed = feedback?.state==='done'
         ? '<span class="quwork-signed"><span aria-hidden="true">✓</span> '+escapeHtml(feedback.message)+'</span>' : ''
@@ -738,7 +768,7 @@
         '<code>'+escapeHtml(account.id)+'</code><small>'+escapeHtml(details.join(' · '))+'</small>'+
         (info?'<small>'+escapeHtml(info)+'</small>':'')+'</div>'+
         '<div class="wb-balance quwork-balance" aria-live="polite">'+quworkBalance(account)+'</div>'+
-        '<div class="pool-account-actions">'+actions.join('')+'</div>'+
+        '<div class="pool-account-actions"><div>'+actions.join('')+'</div><div class="account-management">'+management+'</div></div>'+
         (feedback && !signed ? '<div class="quwork-result" data-state="'+escapeHtml(feedback.state)+'">'+escapeHtml(feedback.message)+'</div>' : '')+'</div>'
     }
     async function loadQuwork(withCredits=false) {
@@ -768,6 +798,9 @@
         $('quwork-strategy').disabled = !state.rotate
         $('quwork-strategy').value = state.strategy || 'round-robin'
         $('quwork-auto').checked = state.autoCheckin
+        $('quwork-policy').textContent=(state.rotate?$('quwork-strategy').selectedOptions[0]?.textContent:'指定账号')+' · 自动签到'+(state.autoCheckin?'已开启':'已关闭')
+        $('quwork-state').dataset.tone=state.message?'error':enabled.length?'online':'idle'
+        if(!state.configured&&!canLoginQuwork)$('quwork-manual').open=true
         $('quwork-all').hidden = !eligible.length
         $('quwork-login').textContent = state.configured ? '添加或更新账号' : '网页登录'
         $('quwork-models').hidden = !enabled.length
@@ -846,6 +879,7 @@
           } else {
             await post('account',{llmToken:$('quwork-token').value.trim()})
             $('quwork-token').value=''
+            $('quwork-manual').open=false
           }
           quworkBalances.clear()
           toast('已保存 QuWork 账号')
@@ -1306,8 +1340,8 @@
         '<div class="model-name"><strong title="'+name+'">'+name+'</strong>'+
         '<div class="model-code"><code title="'+id+'">'+id+'</code><button type="button" class="copy-model" data-copy-model="'+id+'" title="复制模型 ID" aria-label="复制模型 ID '+id+'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button></div>'+
         (model.protocols?'<small class="protocols">'+model.protocols.map(p=>protocolNames[p]+(model.native&&!model.native.includes(p)?'（转换）':'')).join(' · ')+'</small>':'')+'</div>'+
-        '<span class="model-metric" title="积分倍率">'+rate+'</span>'+
-        '<span class="model-metric" title="输入上限">'+input+'</span>'+
+        '<div class="model-facts"><span class="model-metric" title="积分倍率">'+rate+'</span>'+
+        '<span class="model-metric" title="输入上限">'+input+'</span></div>'+
         '<span class="model-status is-'+status.kind+'" data-status>'+escapeHtml(status.text)+'</span>'+
         '<div class="model-actions">'+(ccAvailable?'<button type="button" class="btn" data-connect="'+id+'">接入 CC Switch</button>':'')+
         '<button type="button" class="btn" data-test-model="'+id+'" '+(batchRunning||runningTests.has(model.id)?'disabled':'')+'>测试</button></div>'+poolMemberList(model)+'</article>'
@@ -1323,24 +1357,24 @@
       const regional=activeSource==='workbuddy'&&selectedRegion!=='all'?all.filter(model=>model.region===selectedRegion):all
       const vendorCounts=new Map()
       for(const model of regional){const vendor=vendorOf(model);vendorCounts.set(vendor,(vendorCounts.get(vendor)||0)+1)}
-      if(selectedVendor!=='all'&&!vendorCounts.has(selectedVendor))selectedVendor='all'
+      if(vendorCounts.size<2 || (selectedVendor!=='all'&&!vendorCounts.has(selectedVendor)))selectedVendor='all'
       const vendors=[...vendorCounts.keys()].sort(vendorOrder)
-      $('vendor-filter').innerHTML='<option value="all">全部厂商 · '+regional.length+'</option>'+vendors.map(vendor=>'<option value="'+escapeHtml(vendor)+'">'+escapeHtml(vendor)+' · '+vendorCounts.get(vendor)+'</option>').join('')
+      $('vendor-filter').innerHTML='<option value="all">全部厂商</option>'+vendors.map(vendor=>'<option value="'+escapeHtml(vendor)+'">'+escapeHtml(vendor)+' · '+vendorCounts.get(vendor)+'</option>').join('')
       $('vendor-filter').value=selectedVendor
       $('vendor-selected-icon').innerHTML='<img src="/vendor-icons/'+(vendorIcons[selectedVendor]||'generic.svg')+'" alt="">'
-      $('vendor-summary').textContent=vendors.length+' 个厂商 · '+regional.length+' 个模型'
+      $('vendor-filter').closest('.vendor-toolbar').hidden=vendors.length<2
       const byVendor=selectedVendor==='all'?regional:regional.filter(model=>vendorOf(model)===selectedVendor)
       const query=$('model-search').value.trim().toLowerCase()
       const visible=query?byVendor.filter(model=>(model.id+' '+(model.display_name||'')+' '+vendorOf(model)).toLowerCase().includes(query)):byVendor
       $('active-source-title').textContent=source.name
       $('active-source-meta').textContent=source.detail
-      $('source-count').textContent=all.length+' 个模型'
+      $('workbuddy-regions').parentElement.hidden=activeSource!=='workbuddy' && vendors.length<2
       $('workbuddy-regions').hidden=activeSource!=='workbuddy'
       $('workbuddy-regions').querySelectorAll('[data-region]').forEach(button=>button.classList.toggle('active',button.dataset.region===selectedRegion))
       const pageSize=6,pageCount=Math.max(1,Math.ceil(visible.length/pageSize))
       modelPage=Math.min(modelPage,pageCount)
       const pageModels=visible.slice((modelPage-1)*pageSize,modelPage*pageSize)
-      $('visible-count').textContent=visible.length?'显示 '+((modelPage-1)*pageSize+1)+'–'+Math.min(modelPage*pageSize,visible.length)+' / '+visible.length:'显示 0 / '+byVendor.length
+      $('visible-count').textContent=pageCount===1?'共 '+visible.length+' 个模型':'显示 '+((modelPage-1)*pageSize+1)+'–'+Math.min(modelPage*pageSize,visible.length)+' / '+visible.length
       const pager=$('models-pagination')
       pager.hidden=pageCount<=1
       pager.innerHTML=pageCount>1?`<button type="button" class="button" data-page="prev" ${modelPage===1?'disabled':''}>上一页</button><span>第 ${modelPage} / ${pageCount} 页 · 每页 ${pageSize} 个模型</span><button type="button" class="button" data-page="next" ${modelPage===pageCount?'disabled':''}>下一页</button>`:''
@@ -1392,7 +1426,7 @@
         renderSourcePool()
         renderSources();renderModels()
         $('test-all').disabled=!modelsData.length
-        $('test-progress').textContent='目录已更新 · 共 '+modelsData.length+' 个模型'
+        $('test-progress').textContent='目录已更新 · '+new Date().toLocaleTimeString('zh-CN')
       }catch(error){
         if(version!==modelLoadVersion)return
         if (!modelsData.length) $('models-list').textContent=error.message
