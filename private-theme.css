@@ -185,17 +185,17 @@ select:focus, input:focus { border-color: #d780a8; }
 .wb-card .wb-balance strong { font-size: 21px; }
 .wb-balance small { display: block; }
 .wb-error, #workbuddy-pool .wb-error { color: var(--bad); }
-#workbuddy-pool .pool-account { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; padding: 13px 0; }
-#workbuddy-pool .pool-account:last-child { padding-bottom: 0; }
-#workbuddy-pool .pool-account-main { gap: 3px 8px; }
-#workbuddy-pool .wb-identity { width: 100%; }
-#workbuddy-pool .pool-next { padding: 2px 7px; }
+:is(#workbuddy-pool, #quwork-list) .pool-account { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; padding: 13px 0; }
+:is(#workbuddy-pool, #quwork-list) .pool-account:last-child { padding-bottom: 0; }
+:is(#workbuddy-pool, #quwork-list) .pool-account-main { gap: 3px 8px; }
+:is(#workbuddy-pool, #quwork-list) .wb-identity { width: 100%; }
+:is(#workbuddy-pool, #quwork-list) .pool-next { padding: 2px 7px; }
 @container workspace (max-width: 815px) {
-  #workbuddy-pool .pool-account { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  #workbuddy-pool .pool-account-actions { grid-column: 1 / -1; }
+  :is(#workbuddy-pool, #quwork-list) .pool-account { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :is(#workbuddy-pool, #quwork-list) .pool-account-actions { grid-column: 1 / -1; }
 }
 @container workspace (max-width: 510px) {
-  #workbuddy-pool .pool-account { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  :is(#workbuddy-pool, #quwork-list) .pool-account { grid-template-columns: minmax(0,1fr); gap: 7px; }
   .workbuddy-block .pool-heading { flex-wrap: wrap; gap: 4px; }
 }
 .workbuddy-block > .pool-panel { margin-bottom: 16px; }
@@ -211,13 +211,17 @@ select:focus, input:focus { border-color: #d780a8; }
   color: var(--warn); background: var(--warn-soft);
 }
 #quwork-checkin-status:not(:empty) { margin-top: 12px; font-weight: 600; }
-.quwork-result { flex: 1 0 100%; }
+.quwork-result { grid-column: 1 / -1; }
 #quwork-block [data-state="pending"] { color: var(--accent-ink); background: var(--accent-soft); }
 #quwork-block [data-state="done"] { color: var(--ok); background: var(--ok-soft); }
 #quwork-block [data-state="failed"] { color: var(--bad); background: var(--bad-soft); }
-#quwork-list .pool-account { flex-wrap: wrap; gap: 10px; }
-#quwork-list .pool-account-main { flex: 1 1 220px; overflow-wrap: anywhere; }
-#quwork-list .pool-account-actions { flex-wrap: wrap; }
+#quwork-list:not(:empty) { padding: 0 16px 14px; background: white; border: 1px solid var(--rule); border-radius: 12px; }
+#quwork-list .pool-account:first-child { border-top: 0; }
+#quwork-list .pool-account-main { overflow-wrap: anywhere; }
+@container workspace (min-width: 816px) {
+  #quwork-list .pool-account { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr) 320px; }
+  #quwork-list .pool-account-actions { justify-content: flex-end; }
+}
 #quwork-token { flex: 1 1 220px; min-width: 0; }
 .account-balance:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(126px,1fr)); gap: 10px; margin: 18px 0 10px; }
 .account-balance > div { background: #fff8fb; border: 1px solid #f0dfe7; border-radius: 12px; padding: 14px; }

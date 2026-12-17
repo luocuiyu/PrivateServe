@@ -126,17 +126,10 @@
       <section class="block account-panel" id="quwork-block" aria-labelledby="quwork-title" hidden>
         <div class="block-head"><h2 id="quwork-title">QuWork 账号</h2><span class="badge" id="quwork-state">未连接</span></div>
         <p class="block-note" id="quwork-summary" role="status"></p>
-        <div class="account-balance" id="quwork-balance" hidden>
-          <div><span>剩余总积分</span><strong id="quwork-total">—</strong></div>
-          <div><span>永久积分</span><strong id="quwork-permanent">—</strong></div>
-          <div><span>限时积分</span><strong id="quwork-limited">—</strong></div>
-          <div><span>订阅积分</span><strong id="quwork-subscription">—</strong></div>
-        </div>
-        <p class="block-note" id="quwork-tip" aria-live="polite"></p>
         <div class="source-actions">
           <button type="button" class="button primary" id="quwork-login" hidden>网页登录</button>
           <a class="button" id="quwork-models" href="#models" data-catalog="quwork" hidden>查看模型</a>
-          <button type="button" class="button" id="quwork-refresh" hidden>刷新积分</button>
+          <button type="button" class="button" id="quwork-refresh" hidden>刷新全部积分</button>
           <button type="button" class="button" id="quwork-all" hidden>全部签到</button>
           <button type="button" class="button danger" id="quwork-clear" hidden>清除损坏的凭据</button>
         </div>
@@ -647,7 +640,8 @@
     async function loadFreeLlm(){try{const result=await json('/admin/free-llm/status');$('free-llm-badge').textContent=result.available?'已连接':'未连接';$('free-llm-detail').textContent=result.available?`${result.models} 个模型可用 · ${result.providersWithKeys} 个供应商已配置 Key`:result.message;const link=$('free-llm-settings');link.hidden=!result.available;if(result.available){link.href=result.dashboardUrl;if(!freeLlmReady){freeLlmReady=true;loadModels(true)}}else if(result.message?.includes('正在启动')&&freeLlmRetries++<20)setTimeout(loadFreeLlm,1000)}catch(e){$('free-llm-badge').textContent='不可用';$('free-llm-detail').textContent=e.message}}
     $('wb-import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const credential=JSON.parse(await file.text());await json('/admin/workbuddy/import',{method:'POST',body:JSON.stringify({region:$('wb-region').value,credential})});toast('WorkBuddy 凭据已导入');await loadHealth();await loadWorkbuddyPool();await loadModels(true)}catch(error){notice(error.message,true)}finally{e.target.value=''}}
     $('wb-login').onclick=async()=>{const button=$('wb-login'),status=$('wb-login-status');button.disabled=true;status.textContent='正在获取登录链接…';try{const session=await json('/admin/workbuddy/login',{method:'POST',body:JSON.stringify({region:$('wb-region').value})});const loginTab=window.open(session.url,'_blank','noopener,noreferrer');if(!loginTab)status.innerHTML=`请<a href="${escapeHtml(session.url)}" target="_blank" rel="noopener">打开 WorkBuddy 登录页</a>`;else status.textContent='请在新窗口登录，正在等待授权…';const deadline=Date.now()+session.expiresIn*1000;while(Date.now()<deadline){await new Promise(resolve=>setTimeout(resolve,3000));const result=await json(`/admin/workbuddy/login/${session.id}`);if(result.status==='complete'){status.textContent='登录成功';toast('WorkBuddy 已连接');await loadHealth();await loadWorkbuddyPool();await loadModels(true);return}}throw new Error('登录超时，请重新尝试。')}catch(error){status.textContent=error.message;notice(error.message,true)}finally{button.disabled=false}}
-    let quworkState, quworkVersion = 0, quworkBusy = false, balanceId = ''
+    let quworkState, quworkVersion = 0, quworkBusy = false
+    const quworkBalances = new Map()
     const quworkPanel = $('quwork-block')
     const checkinStatus = $('quwork-checkin-status')
     const checkinResults = new Map()
@@ -655,36 +649,80 @@
     const canLoginQuwork = Boolean(window.desktop?.quworkLogin)
     $('quwork-login').hidden = !canLoginQuwork
 
+    function quworkBalance(account) {
+      if (!account.enabled) return '<small>账号已停用</small>'
+      if (!account.creditsAvailable) return '<small>仅模型令牌 · 网页登录后可查积分</small>'
+      const item = quworkBalances.get(account.id)
+      if (!item || item.loading) return '<small>正在读取积分…</small>'
+      if (item.error) return '<span class="wb-error">积分查询失败</span><small>'+escapeHtml(item.error)+'</small>'
+      const balance = item.balance
+      const detail = '永久 '+creditAmount(balance.permanent)+' · 限时 '+creditAmount(balance.limited)+' · 订阅 '+creditAmount(balance.subscription)
+      const expiry = balance.expiresAt ? '最近到期 '+new Date(balance.expiresAt).toLocaleString('zh-CN',{hour12:false}) : ''
+      return '<span>剩余 <strong>'+creditAmount(balance.total)+'</strong> 积分</span><small>'+detail+'</small>'+
+        (expiry?'<small>'+expiry+'</small>':'')+'<small>'+item.updated+' 更新</small>'
+    }
+    function updateQuworkRefresh() {
+      const pending = [...quworkBalances.values()].some(item=>item.loading)
+      $('quwork-refresh').disabled = pending
+      $('quwork-refresh').textContent = pending?'刷新中…':'刷新全部积分'
+    }
+    async function refreshQuworkBalance(account) {
+      const id = account.id
+      if (!account.enabled || !account.creditsAvailable || quworkBalances.get(id)?.loading) return
+      const request = {loading:true}
+      quworkBalances.set(id,request)
+      function render() {
+        const row = $('quwork-list').querySelector('[data-quid="'+id+'"]')
+        if (row) {
+          row.querySelector('.quwork-balance').innerHTML = quworkBalance(account)
+          row.querySelector('[data-quwork="balance"]').disabled = request.loading
+        }
+        updateQuworkRefresh()
+      }
+      render()
+      try {
+        request.balance = await json('/admin/quwork/credits?id='+encodeURIComponent(id),{cache:'no-store'})
+        request.updated = new Date().toLocaleTimeString('zh-CN')
+      } catch(error) {
+        request.error = error.message || '请稍后重试。'
+      }
+      // A removed, disabled or reauthorized account may have a newer request.
+      if (quworkBalances.get(id)!==request) return
+      request.loading=false
+      render()
+    }
     function accountRow(account, state) {
       const selected = account.id === state.selectedId
-      const details = [account.id, account.models+' 个模型']
-      if (!account.enabled) details.push('已停用')
+      const details = [account.models+' 个模型']
       if (account.lastStatus) details.push('上次请求 HTTP '+account.lastStatus)
       if (account.coolingUntil) details.push('冷却至 '+new Date(account.coolingUntil).toLocaleTimeString('zh-CN'))
       const result = checkinResults.get(account.id)
       const reward = result && result.state!=='failed' ? result : account.reward
       const badge = selected ? '<span class="pool-next">'+(state.rotate?'默认':'当前指定')+'</span>' : ''
-      const button = (action, name, danger=false) => '<button type="button" data-quwork="'+action+'" class="btn'+(danger?' danger':'')+'">'+name+'</button>'
+      const button = (action, name, danger=false) => '<button type="button" data-quwork="'+action+'" class="btn'+(danger?' danger':'')+'"'+
+        (action==='balance'?' aria-label="刷新 '+escapeHtml(account.name)+' '+escapeHtml(account.id)+' 的积分"':'')+
+        (action==='balance' && quworkBalances.get(account.id)?.loading?' disabled':'')+'>'+name+'</button>'
       const actions = []
       if (account.enabled) {
         if (account.creditsAvailable) {
-          actions.push(button('balance','查看积分'))
+          actions.push(button('balance','刷新积分'))
           if (reward?.state!=='done') actions.push(button('checkin',reward?.state==='unknown'?'核对签到':'签到'))
         }
         if (state.rotate || !selected) actions.push(button('select','指定'))
       }
       actions.push(button('rename','命名'),button('enabled',account.enabled?'停用':'启用'),button('remove','移除',true))
       const feedback = result || reward
-      const info = account.message && !feedback?.message.includes(account.message) ? account.message :
-        account.creditsAvailable ? '' : '仅模型令牌'
-      return '<div class="pool-account" data-quid="'+escapeHtml(account.id)+'"><div class="pool-account-main"><strong>'+
-        escapeHtml(account.name)+'</strong><small>'+escapeHtml(details.join(' · '))+'</small><small>'+
-        escapeHtml(info)+'</small></div><div class="pool-account-actions">'+badge+actions.join('')+'</div>'+
+      const info = account.message && !feedback?.message?.includes(account.message) ? account.message : ''
+      return '<div class="pool-account" data-quid="'+escapeHtml(account.id)+'"><div class="pool-account-main">'+
+        '<div class="wb-identity"><strong>'+escapeHtml(account.name)+'</strong>'+badge+'</div>'+
+        '<code>'+escapeHtml(account.id)+'</code><small>'+escapeHtml(details.join(' · '))+'</small>'+
+        (info?'<small>'+escapeHtml(info)+'</small>':'')+'</div>'+
+        '<div class="wb-balance quwork-balance" aria-live="polite">'+quworkBalance(account)+'</div>'+
+        '<div class="pool-account-actions">'+actions.join('')+'</div>'+
         (feedback ? '<div class="quwork-result" data-state="'+escapeHtml(feedback.state)+'">'+escapeHtml(feedback.message)+'</div>' : '')+'</div>'
     }
-    async function loadQuwork(withCredits=false, target='') {
+    async function loadQuwork(withCredits=false) {
       const version = ++quworkVersion
-      const tip = $('quwork-tip')
       try {
         const state = await json('/admin/quwork/status')
         if (version !== quworkVersion) return
@@ -698,6 +736,8 @@
         }
         const enabled = state.accounts.filter(a=>a.enabled)
         const eligible = enabled.filter(a=>a.creditsAvailable)
+        const ids = new Set(eligible.map(a=>a.id))
+        for (const id of quworkBalances.keys()) if (!ids.has(id)) quworkBalances.delete(id)
         const summary = enabled.length+' / '+state.accounts.length+' 个账号已启用 · '+(state.rotate?'自动轮换':'指定账号')+' · 故障切换 '+state.failovers+' 次'
         $('quwork-badge').textContent = $('quwork-state').textContent = state.message?'需检查':enabled.length?'已配置':state.configured?'已停用':'未连接'
         $('quwork-detail').textContent = $('quwork-summary').textContent = state.message || (state.configured ? summary :
@@ -714,27 +754,9 @@
         $('quwork-clear').hidden = !state.message
         $('quwork-refresh').hidden = !eligible.length
         $('quwork-storage').textContent = (state.persistent ? '凭据由当前 Windows 用户加密保存。' : '凭据仅在本次网关运行期间有效。') + '模型调用和测试可能消耗积分。'
-        const account = eligible.find(a=>a.id===(target||balanceId)) || eligible.find(a=>a.id===state.selectedId) || eligible[0]
-        if (!account) {
-          balanceId=''
-          $('quwork-balance').hidden = true
-          tip.textContent = enabled.length ? '仅使用模型令牌时无法查询积分或签到。' : ''
-        } else if (withCredits) {
-          balanceId=account.id
-          $('quwork-balance').hidden = true
-          tip.textContent = '正在查询 '+account.name+' 的积分…'
-          try {
-            const balance = await json('/admin/quwork/credits?id='+account.id)
-            if (version !== quworkVersion) return
-            for (const field of ['total','permanent','limited','subscription']) {
-              $('quwork-'+field).textContent = balance[field]?.toLocaleString('zh-CN') ?? '—'
-            }
-            $('quwork-balance').hidden = false
-            tip.textContent = account.name+' · 积分更新于 '+new Date().toLocaleTimeString('zh-CN')+
-              (balance.expiresAt?' · 最近到期 '+new Date(balance.expiresAt).toLocaleString('zh-CN'):' · 未提供有效到期时间')
-          } catch (error) {
-            if (version === quworkVersion) tip.textContent = account.name+' · 积分查询失败。'+error.message
-          }
+        updateQuworkRefresh()
+        for (const account of eligible) {
+          if (withCredits || (sourceView==='quwork' && !quworkBalances.has(account.id))) refreshQuworkBalance(account)
         }
       } catch (error) {
         if (version === quworkVersion) $('quwork-summary').textContent = error.message
@@ -770,6 +792,7 @@
       const state=!results.length?'blocked':!all?results[0].state:
         done===results.length?'done':failed===results.length?'failed':'blocked'
       for (const result of results) {
+        if (result.state==='done') quworkBalances.delete(result.id)
         checkinResults.set(result.id,{state:result.state,message:
           (result.state==='failed'?'签到失败。':'')+result.message})
       }
@@ -784,29 +807,27 @@
       checkinStatus.textContent=label+' · '+summary+' · '+new Date().toLocaleTimeString('zh-CN')
       $('quwork-list').innerHTML=quworkState.accounts.map(a=>accountRow(a,quworkState)).join('')
       // The result stays visible even if the subsequent balance lookup fails.
-      if (done) await loadQuwork(true,all?balanceId:id)
+      if (done) await loadQuwork()
     }
     async function updateQuwork(action,id='',value) {
       if (quworkBusy) return
       if (action==='checkin') return checkinQuwork(id)
-      if (action==='balance') return loadQuwork(true,id)
+      const account=quworkState?.accounts.find(a=>a.id===id)
+      if (action==='balance') return id?refreshQuworkBalance(account):loadQuwork(true)
       quworkBusy=true
       quworkPanel.setAttribute('aria-busy','true')
       quworkPanel.inert=true
-      const account=quworkState?.accounts.find(a=>a.id===id)
-      let target=balanceId, reload=false
+      let reload=false
       const post=(path,body)=>json('/admin/quwork/'+path,{method:'POST',body:JSON.stringify(body)})
       try {
         if (action==='login' || action==='save') {
-          const existing = quworkState?.accounts || []
           if (action==='login') {
             if (!await window.desktop.quworkLogin()) return
           } else {
             await post('account',{llmToken:$('quwork-token').value.trim()})
             $('quwork-token').value=''
           }
-          const next=await json('/admin/quwork/status')
-          target=next.accounts.find(a=>!existing.some(old=>old.id===a.id))?.id || balanceId
+          quworkBalances.clear()
           toast('已保存 QuWork 账号')
           reload=true
         } else if (action==='remove' || action==='clear') {
@@ -820,7 +841,6 @@
             if (value===null) return
           }
           if (action==='enabled') value=!account.enabled
-          if (action==='select') target=id
           await post('settings',{action,id,value})
           reload=action!=='autoCheckin'
         }
@@ -828,7 +848,7 @@
           checkinStatus.textContent=''
           checkinResults.clear()
         }
-        await Promise.all([loadQuwork(true,target),reload && loadModels()])
+        await Promise.all([loadQuwork(),reload && loadModels()])
       } catch (error) {
         notice(error.message,true)
         await loadQuwork()
@@ -849,7 +869,7 @@
     $('quwork-login').onclick=()=>updateQuwork('login')
     $('quwork-form').onsubmit=e=>{e.preventDefault();updateQuwork('save')}
     $('quwork-clear').onclick=()=>updateQuwork('clear')
-    $('quwork-refresh').onclick=()=>updateQuwork('balance',balanceId)
+    $('quwork-refresh').onclick=()=>updateQuwork('balance')
     const modelSources=[
       {id:'all',name:'全部来源',detail:'跨来源搜索'},
       {id:'favorites',name:'我的收藏',detail:'保存在本机'},
