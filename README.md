@@ -4,6 +4,14 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
+## v0.11.2
+
+### QuWork 逐账号积分与签到反馈
+
+在「来源与账号 → QuWork 账号」直接查看每个已启用网页登录账号的剩余积分、永久积分、限时积分、订阅积分和更新时间。上游提供有效到期时间时，账号旁还会显示最近到期时间。可单独刷新一个账号，也可点击「刷新全部积分」。
+
+点击「签到」或「全部签到」后，页面会显示进度和各账号的结果。签到成功后自动刷新对应账号的积分。积分查询失败时保留签到结果。若请求被拒绝（HTTP 405），提示会区分尚未提交领取和领取结果待确认两种情况。结果待确认时，当天只核对状态，避免重复提交。
+
 ## v0.11.1
 
 ### WorkBuddy 多账号积分
