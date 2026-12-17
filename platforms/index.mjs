@@ -1,18 +1,25 @@
 import path from 'node:path'
 import { createAccountPools, isAccountModel } from './account-pool.mjs'
 import { createVault } from '../quwork-adapter/vault.mjs'
-import { adapter, hasQuota, platforms, problem, validateConfig } from './adapters.mjs'
+import { adapter, hasQuota, isPausedKro, platforms, problem, validateConfig } from './adapters.mjs'
 
 const methods = ['chat', 'messages', 'responses']
 const idOf = model => String(model).split('/')[0]
-export const isPlatform = model => isAccountModel(model) || (typeof model === 'string' && model.includes('/') && Object.hasOwn(platforms, idOf(model)))
+// Keep the retired prefix reserved so old requests cannot fall through to WorkBuddy.
+export const isPlatform = model => isAccountModel(model) || (typeof model === 'string' && model.includes('/') &&
+  (model.startsWith('krowork-global/') || Object.hasOwn(platforms, idOf(model))))
 
 export function createPlatforms (dir, request = fetch, vault = createVault(path.join(dir, 'platforms')), accounts = createAccountPools(dir, request)) {
   const entries = new Map()
+  const paused = []
   const pending = new Set()
   let locked = false
   const ready = vault.load().then(saved => {
     for (const record of saved || []) {
+      if (isPausedKro(record)) {
+        paused.push(record)
+        continue
+      }
       const config = validateConfig(record)
       entries.set(config.id, { config, enabled: record.enabled !== false, rows: [] })
     }
@@ -25,7 +32,7 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
       const next = new Map(entries)
       if (entry) next.set(id, entry)
       else next.delete(id)
-      const records = [...next.values()].map(item => ({ ...item.config, enabled: item.enabled }))
+      const records = paused.concat([...next.values()].map(item => ({ ...item.config, enabled: item.enabled })))
       if (records.length) await vault.save(records)
       else await vault.clear()
       if (entry) entries.set(id, entry)
@@ -134,6 +141,7 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
   }
 
   async function resolve (model, onAccount) {
+    if (model.startsWith('krowork-global/')) throw problem(400, 'KroWork 国际版已暂停接入。')
     if (isAccountModel(model)) return accounts.resolve(model, onAccount)
     await ensurePlatforms([model])
     const { id, entry, row } = lookup(model)

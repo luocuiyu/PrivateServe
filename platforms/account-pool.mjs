@@ -4,7 +4,7 @@ import { createVault } from '../quwork-adapter/vault.mjs'
 import { deviceLogin } from './device-login.mjs'
 import { kroRegistration } from './krowork-login.mjs'
 import { createBohr } from './bohrium.mjs'
-import { adapter, platforms, problem, validateConfig } from './adapters.mjs'
+import { adapter, isPausedKro, platforms, problem, validateConfig } from './adapters.mjs'
 
 const groups = Object.entries(platforms).flatMap(([id, p]) =>
   (p.international ? ['cn', 'global'] : ['cn']).map(region => ({
@@ -37,10 +37,15 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
   const register = kroRegistration(request, region => createVault(path.join(dir, 'krowork-client-' + region)))
   const adapterFor = config => config.mode === 'cli' ? bohr.client(config) : adapter(config, request)
   let records = [], rotation = [], locked = false
+  const paused = []
   const runtime = new Map(), sessions = new Map(), cursors = new Map()
   const ready = vault.load().then(saved => {
     if (!saved) return
     for (const account of saved.records) {
+      if (isPausedKro(account.config)) {
+        paused.push(account)
+        continue
+      }
       if (account.config.mode === 'cli') {
         bohr.validate(account.config)
         continue
@@ -48,7 +53,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
       if (account.config.mode !== 'direct' || !groups.some(g => inGroup(account, g.source))) throw new Error()
       validateConfig(account.config)
     }
-    records = saved.records
+    records = saved.records.filter(account => !isPausedKro(account.config))
     rotation = saved.rotation
   }).catch(() => { locked = true })
   let tail = ready
@@ -56,7 +61,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     const task = tail.then(async () => {
       const state = { records: records.map(a => ({ ...a })), rotation: [...rotation] }
       change(state)
-      if (state.records.length) await vault.save(state)
+      if (state.records.length || paused.length) await vault.save({ ...state, records: [...state.records, ...paused] })
       else await vault.clear()
       records = state.records
       rotation = state.rotation

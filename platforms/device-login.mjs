@@ -30,13 +30,12 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
       return { start: base + 'device/code', token: base + 'token', domains: [domain],
         client: 'mcode-public', scope: 'agent.default', audience: 'agent-backend' }
     }
-    if (id === 'krowork') {
-      const domain = global ? 'kro.work' : 'krowork.com'
+    if (id === 'krowork' && region === 'cn') {
+      const domain = 'krowork.com'
       const issuer = 'https://auth.' + domain + '/realms/krow'
       const base = issuer + '/protocol/openid-connect/'
-      const prefix = global ? 'PRIVATESERVE_KROWORK_GLOBAL_' : 'PRIVATESERVE_KROWORK_CN_'
-      const client = env[prefix + 'CLIENT_ID']
-      return { base, issuer, browserClient: env[prefix + 'BROWSER_CLIENT_ID'] || clients[region],
+      const client = env.PRIVATESERVE_KROWORK_CN_CLIENT_ID
+      return { base, issuer, browserClient: env.PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID || clients.cn,
         start: base + 'auth/device', token: base + 'token', profile: base + 'userinfo',
         client, scope: 'openid profile', domains: [domain] }
     }
@@ -82,6 +81,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
 
   async function begin (id, region, startUrl, browser) {
     const p = provider(id, region)
+    if (!p) throw problem(400, '该地区暂不支持账号登录。')
     if (id === 'krowork' && browser) {
       const client = browser.client || p.browserClient || browser.savedClient ||
         await browser.register?.(p, region, browser.port)
@@ -223,6 +223,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     const { id, region } = account.config
     if (id === 'krowork' && region === 'cn' && account.plugin) return kroPlugin.renew(account)
     const p = provider(id, region)
+    if (!p) throw problem(400, '该地区暂不支持续期。')
     const client = account.browserClient || p?.client
     if (!account.refresh || !client) throw problem(401, '此账号需要重新登录。')
     const fields = { grant_type: 'refresh_token', client_id: client, refresh_token: account.refresh, scope: p.scope }

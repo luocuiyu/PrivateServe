@@ -91,16 +91,15 @@ export const platforms = {
     }
   },
   krowork: {
-    name: 'KroWork', auth: '授权 ID Token', international: true, protocols: ['chat', 'messages', 'responses'],
+    name: 'KroWork 国内版', auth: '授权 ID Token', international: false, protocols: ['chat', 'messages', 'responses'],
     fields: [{ id: 'userId', label: '用户 ID' }, { id: 'deviceId', label: '授权设备 ID' }],
     async models (get, config) {
-      const base = config.region === 'global' ? 'https://llm.kro.work' : 'https://llm.krowork.com'
+      const base = 'https://llm.krowork.com'
       const data = await get(base + '/config/model-map')
       return kroModels(data.data || data, config.region, base)
     },
-    async quota (get, config) {
-      const host = config.region === 'global' ? 'https://api.kro.work' : 'https://api.krowork.com'
-      const result = await get(host + '/krow/commerce/credit/balance')
+    async quota (get) {
+      const result = await get('https://api.krowork.com/krow/commerce/credit/balance')
       const data = result.data || result
       return [data.totalCredits]
     }
@@ -163,7 +162,10 @@ export const platforms = {
 
 const hub = 'http://127.0.0.1:8790/v1'
 
+export const isPausedKro = config => config?.id === 'krowork' && config.region === 'global'
+
 export function validateConfig (input) {
+  if (isPausedKro(input)) throw problem(400, 'KroWork 国际版已暂停接入。')
   if (typeof input?.id !== 'string' || !Object.hasOwn(platforms, input.id)) throw problem(400, '未知平台。')
   const { id } = input
   const config = { id, mode: input.mode || 'direct', region: input.region || 'cn' }
@@ -183,6 +185,7 @@ export function hasQuota (config) {
 }
 
 export function adapter (config, request) {
+  if (isPausedKro(config)) throw problem(400, 'KroWork 国际版已暂停接入。')
   const platform = platforms[config.id]
   const viaHub = config.mode === 'hub'
   async function send (url, key, payload, signal, version) {

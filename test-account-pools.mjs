@@ -143,15 +143,44 @@ test('account errors use current balances only, respect rotation and retain the 
   }
 })
 
-test('KroWork one-click login uses the regional release client without automatic registration', async () => {
-  const offline = () => assert.fail('no registration request expected')
-  const login = deviceLogin(offline, { PRIVATESERVE_KROWORK_GLOBAL_BROWSER_CLIENT_ID: 'override' },
-    Date.now, { cn: 'release-cn', global: 'release-global' })
-  const pools = createAccountPools('', offline, vault(), login)
+test('paused KroWork accounts stay in storage without being listed, refreshed or routed', async () => {
+  const paused = { id: 'krowork', region: 'global', mode: 'direct', key: 'old', userId: 'user', deviceId: 'device' }
+  const source = 'krowork-global'
+  const inactive = { uid: 'old', enabled: true, config: paused }
+  const active = { uid: 'domestic', enabled: true, config: { ...paused, region: 'cn' } }
+  const offline = () => assert.fail('unexpected network request')
+  const storage = vault()
+  await storage.save({ records: [inactive, active], rotation: [source] })
+  const pools = createAccountPools('', offline, storage)
   const status = await pools.status()
-  assert.doesNotMatch(JSON.stringify(status), /release-cn|override/)
-  for (const [region, client] of [['cn', 'release-cn'], ['global', 'override']]) {
-    const source = 'krowork-' + region
+  assert.equal(status.locked, false)
+  assert.equal(status.groups.some(g => g.source === source), false)
+  assert.equal(status.groups.some(g => g.source === 'minimax-global'), true)
+  assert.equal(status.groups.find(g => g.source === 'krowork-cn').accounts.length, 1)
+  await assert.rejects(pools.manage({ source, action: 'begin' }), { status: 400 })
+  await pools.manage({ source: 'krowork-cn', uid: 'domestic', action: 'rename', name: '国内账号' })
+  assert.equal(storage.saved.records.find(a => a.uid === 'domestic').name, '国内账号')
+  await pools.manage({ source: 'krowork-cn', uid: 'domestic', action: 'remove' })
+  assert.deepEqual(storage.saved.records, [inactive])
+  const legacy = vault()
+  await legacy.save([paused])
+  const registry = createPlatforms('', offline, legacy, pools)
+  const legacyStatus = await registry.status()
+  assert.equal(legacyStatus.locked, false)
+  assert.equal(legacyStatus.platforms.find(p => p.id === 'krowork').configured, false)
+  assert.deepEqual(await registry.catalog(true), [])
+  await assert.rejects(registry.resolve(source + '/model'), { status: 400 })
+  await assert.rejects(registry.manage({ ...paused, action: 'connect' }), { status: 400 })
+})
+
+test('KroWork one-click login uses the domestic release client without automatic registration', async () => {
+  const offline = () => assert.fail('no registration request expected')
+  for (const [env, client] of [[{}, 'release-cn'], [{ PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID: 'override' }, 'override']]) {
+    const login = deviceLogin(offline, env, Date.now, { cn: 'release-cn' })
+    const pools = createAccountPools('', offline, vault(), login)
+    const status = await pools.status()
+    assert.doesNotMatch(JSON.stringify(status), /release-cn|override/)
+    const source = 'krowork-cn'
     assert.equal(status.groups.find(g => g.source === source).browserReady, true)
     const start = await pools.manage({ source, action: 'begin', method: 'browser' })
     assert.equal(new URL(start.url).searchParams.get('client_id'), client)
@@ -159,8 +188,8 @@ test('KroWork one-click login uses the regional release client without automatic
   }
 })
 
-test('KroWork registers once per region on login, persists only public metadata and fails closed', async () => {
-  const store = { cn: vault(), global: vault() }
+test('KroWork registers once on login, persists only public metadata and fails closed', async () => {
+  let store = vault()
   let mode = 'ok', posts = 0, gets = 0
   const request = async (url, options) => {
     const issuer = new URL(url).origin + '/realms/krow'
@@ -174,16 +203,16 @@ test('KroWork registers once per region on login, persists only public metadata 
     assert.equal(url, endpoint)
     assert.equal(options.method, 'POST')
     const body = JSON.parse(options.body)
-    const region = issuer.includes('kro.work') ? 'global' : 'cn'
+    assert.equal(issuer, 'https://auth.krowork.com/realms/krow')
     assert.equal(body.client_name, 'PrivateServe')
     assert.equal(body.token_endpoint_auth_method, 'none')
-    assert.deepEqual(body.redirect_uris, ['http://127.0.0.1:9821/oauth/krowork/' + region + '/callback'])
+    assert.deepEqual(body.redirect_uris, ['http://127.0.0.1:9821/oauth/krowork/cn/callback'])
     if (mode === 'reject') return new Response('private upstream reason', { status: 403 })
     if (mode === 'wrong') body.redirect_uris = ['https://other.invalid']
-    return Response.json({ ...body, client_id: 'local-' + region, registration_access_token: 'secret' }, { status: 201 })
+    return Response.json({ ...body, client_id: 'local-cn', registration_access_token: 'secret' }, { status: 201 })
   }
   const login = deviceLogin(request, {}, Date.now, {})
-  const registrar = () => kroRegistration(request, region => store[region])
+  const registrar = () => kroRegistration(request, () => store)
   let register = registrar()
   const start = region => login.begin('krowork', region, '', { register, port: 9821 })
   assert.equal(login.availability('krowork', 'cn').browserReady, false)
@@ -191,20 +220,22 @@ test('KroWork registers once per region on login, persists only public metadata 
   const [first, second] = await Promise.all([start('cn'), start('cn')])
   assert.notEqual(first.prompt.url, second.prompt.url)
   assert.equal(new URL(first.prompt.url).searchParams.get('client_id'), 'local-cn')
-  assert.doesNotMatch(JSON.stringify([first.prompt, store.cn.saved]), /secret|registration_access_token/)
+  assert.doesNotMatch(JSON.stringify([first.prompt, store.saved]), /secret|registration_access_token/)
   register = registrar()
   await start('cn')
   assert.equal(posts, 1)
+  store = vault()
+  register = registrar()
   mode = 'redirect'
-  await assert.rejects(start('global'), { status: 403 })
+  await assert.rejects(start('cn'), { status: 403 })
   assert.equal(posts, 1)
   mode = 'reject'
-  await assert.rejects(start('global'), error => error.status === 403 && !error.message.includes('private'))
+  await assert.rejects(start('cn'), error => error.status === 403 && !error.message.includes('private'))
   mode = 'wrong'
-  await assert.rejects(start('global'), { status: 403 })
-  assert.equal(store.global.saved, undefined)
+  await assert.rejects(start('cn'), { status: 403 })
+  assert.equal(store.saved, undefined)
   mode = 'ok'
-  assert.equal(new URL((await start('global')).prompt.url).searchParams.get('client_id'), 'local-global')
+  assert.equal(new URL((await start('cn')).prompt.url).searchParams.get('client_id'), 'local-cn')
 })
 
 test('KroWork browser login isolates callbacks, verifies identity, routes models and renews with the same client', async () => {
@@ -294,23 +325,23 @@ test('KroWork browser login isolates callbacks, verifies identity, routes models
 })
 
 test('KroWork authorized client, slow_down and domain validation', async () => {
-  let now = Date.now(), polls = 0, host = 'auth.kro.work'
+  let now = Date.now(), polls = 0, host = 'auth.krowork.com'
   const provider = deviceLogin(async (url, options) => {
     if (url.endsWith('/auth/device')) return Response.json(code(host))
     if (url.endsWith('/userinfo')) return Response.json({ sub: 'u1', name: 'Test' })
     if (!polls++) return Response.json({ error: 'slow_down' }, { status: 400 })
     return Response.json({ ...token, id_token: 'id-test' })
-  }, { PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID: 'registered' }, () => now)
-  await assert.rejects(provider.begin('krowork', 'cn'), { status: 400 })
-  const flow = await provider.begin('krowork', 'global')
+  }, { PRIVATESERVE_KROWORK_CN_CLIENT_ID: 'registered' }, () => now)
+  await assert.rejects(provider.begin('krowork', 'global'), { status: 400 })
+  const flow = await provider.begin('krowork', 'cn')
   now += 3000
   assert.equal((await provider.poll(flow)).interval, 8000)
   now += 8000
   const { grant } = await provider.poll(flow)
   assert.equal(grant.config.userId, 'u1')
   assert.equal(grant.config.key, 'id-test')
-  host = 'auth.kro.work.example.org'
-  await assert.rejects(provider.begin('krowork', 'global'), { status: 502 })
+  host = 'auth.krowork.com.example.org'
+  await assert.rejects(provider.begin('krowork', 'cn'), { status: 502 })
   now += 700000
   await assert.rejects(provider.poll(flow), { status: 410 })
 })

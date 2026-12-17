@@ -148,12 +148,13 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   assert.equal((await (await call('/admin/upstreams/test', { model })).json()).protocol, 'responses')
   key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
   const accounts = '/admin/platforms/accounts'
-  const kro = { source: 'krowork-global', method: 'browser', clientId: 'app-global', action: 'begin' }
+  const kro = { source: 'krowork-cn', method: 'browser', clientId: 'app-cn', action: 'begin' }
+  assert.equal((await call(accounts, { ...kro, source: 'krowork-global' })).status, 400)
   const auth = await (await call(accounts, kro)).json()
   const login = new URL(auth.url)
-  assert.equal(login.hostname, 'auth.kro.work')
+  assert.equal(login.hostname, 'auth.krowork.com')
   const callback = new URL(login.searchParams.get('redirect_uri'))
-  assert.equal(callback.href, 'http://127.0.0.1:' + port + '/oauth/krowork/global/callback')
+  assert.equal(callback.href, 'http://127.0.0.1:' + port + '/oauth/krowork/cn/callback')
   callback.searchParams.set('state', login.searchParams.get('state'))
   callback.searchParams.set('error', 'access_denied')
   assert.equal((await fetch(callback, { method: 'POST' })).status, 403)

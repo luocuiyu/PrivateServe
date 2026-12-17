@@ -14,7 +14,7 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 | --- | --- | --- |
 | 玻尔 Bohrium | Windows x64 版内置官方 CLI 3.1.0，使用[设备码登录](https://bohrium-doc.dp.tech/docs/bohrctl/auth/) | `bohrium-cn/` |
 | MiniMax Code | 国内版和国际版分开登录，采用 [MCode 公共设备授权流程](https://github.com/MiniMax-AI/minimax-code/tree/main/packages/oauth-core) | `minimax-cn/`、`minimax-global/` |
-| KroWork | Windows 桌面版支持国内版手机号验证码或邮箱密码登录。国际版和网页端仍需浏览器授权或设备码登录 | `krowork-cn/`、`krowork-global/` |
+| KroWork 国内版 | Windows 桌面版支持手机号验证码或邮箱密码登录。网页端需浏览器授权或设备码登录 | `krowork-cn/` |
 | 华为 CodeArts | 华北北京四的 [IAM 身份中心](https://support.huaweicloud.com/api-identitycenter/StartDeviceAuthorization.html) 用户门户。选择具有 CodeArts 权限的委托，临时授权到期后重新登录 | `codearts-cn/` |
 
 在账号旁直接查看和刷新积分。在「⋯」中指定、重命名、停用或移除账号。指定模式仅使用选中的账号，开启轮换后按模型和协议选择账号。限流或权限不足时不会换号重试。重新登录同一身份会更新授权并保留备注名。移除只清除本机记录。
@@ -27,16 +27,16 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 **KroWork 浏览器登录**
 
-在国际版或网页端点击「登录」，国内版桌面端已配置应用 ID 时可选择「浏览器授权」。在 KroWork 官方页面完成确认。浏览器未自动打开时，可点击「在浏览器中授权」。保持 PrivateServe 授权窗口打开，五分钟内完成确认。网关收到回调后获取模型并查询积分，续期取决于上游签发的刷新令牌。
+在网页端点击「登录」，桌面端已配置应用 ID 时可选择「浏览器授权」。在 KroWork 官方页面完成确认。浏览器未自动打开时，可点击「在浏览器中授权」。保持 PrivateServe 授权窗口打开，五分钟内完成确认。网关收到回调后获取模型并查询积分，续期取决于上游签发的刷新令牌。
 
-应用 ID 用于标识 PrivateServe。若没有预设或已保存的 ID，浏览器登录会尝试向相应地区的 KroWork 授权服务注册本机公开客户端。国内版与国际版实测均因主机信任策略拒绝注册（HTTP 403）。当前仓库未预填应用 ID，受此限制的环境需由发布者配置。国内版桌面端的手机和邮箱登录不触发客户端注册。
+应用 ID 用于标识 PrivateServe。若没有预设或已保存的 ID，浏览器登录会尝试向 KroWork 授权服务注册本机公开客户端。实测因主机信任策略拒绝注册（HTTP 403）。当前仓库未预填应用 ID，受此限制的环境需由发布者配置。桌面端的手机和邮箱登录不触发客户端注册。
 
 **发布者配置**
 
-- 在 [KroWork 支持](https://krowork.com/docs/support) 确认授权及模型访问权限。将获准随 PrivateServe 分发的公开客户端 ID 填入 `platforms/krowork-clients.json` 的 `cn` 或 `global` 字段后打包。仅填写公开标识，切勿包含密钥。普通用户无需填写。已有自定义客户端可通过「高级设置」单独授权。
-- 登记回调地址 `http://127.0.0.1:8780/oauth/krowork/cn/callback`（国内版）或 `http://127.0.0.1:8780/oauth/krowork/global/callback`（国际版），启用授权码流程、PKCE S256、RS256 身份令牌和 `openid profile` 权限。自定义端口时以「高级设置」显示的地址为准。
+- 在 [KroWork 支持](https://krowork.com/docs/support) 确认授权及模型访问权限。将获准随 PrivateServe 分发的公开客户端 ID 填入 `platforms/krowork-clients.json` 的 `cn` 字段后打包。仅填写公开标识，切勿包含密钥。普通用户无需填写。已有自定义客户端可通过「高级设置」单独授权。
+- 登记回调地址 `http://127.0.0.1:8780/oauth/krowork/cn/callback`，启用授权码流程、PKCE S256、RS256 身份令牌和 `openid profile` 权限。自定义端口时以「高级设置」显示的地址为准。
 
-也可在启动网关前设置 `PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID` 或 `PRIVATESERVE_KROWORK_GLOBAL_BROWSER_CLIENT_ID` 作为对应地区浏览器登录的默认应用 ID。原有的 `PRIVATESERVE_KROWORK_CN_CLIENT_ID` 和 `PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID` 仍用于设备码登录。两种登录方式可以同时配置。
+也可在启动网关前设置 `PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID` 作为浏览器登录的默认应用 ID。`PRIVATESERVE_KROWORK_CN_CLIENT_ID` 仍用于设备码登录。两种登录方式可以同时配置。
 
 **玻尔使用说明**
 
