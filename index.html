@@ -712,14 +712,16 @@
       }
       actions.push(button('rename','命名'),button('enabled',account.enabled?'停用':'启用'),button('remove','移除',true))
       const feedback = result || reward
+      const signed = feedback?.state==='done'
+        ? '<span class="quwork-signed"><span aria-hidden="true">✓</span> '+escapeHtml(feedback.message)+'</span>' : ''
       const info = account.message && !feedback?.message?.includes(account.message) ? account.message : ''
       return '<div class="pool-account" data-quid="'+escapeHtml(account.id)+'"><div class="pool-account-main">'+
-        '<div class="wb-identity"><strong>'+escapeHtml(account.name)+'</strong>'+badge+'</div>'+
+        '<div class="wb-identity"><strong>'+escapeHtml(account.name)+'</strong>'+badge+signed+'</div>'+
         '<code>'+escapeHtml(account.id)+'</code><small>'+escapeHtml(details.join(' · '))+'</small>'+
         (info?'<small>'+escapeHtml(info)+'</small>':'')+'</div>'+
         '<div class="wb-balance quwork-balance" aria-live="polite">'+quworkBalance(account)+'</div>'+
         '<div class="pool-account-actions">'+actions.join('')+'</div>'+
-        (feedback ? '<div class="quwork-result" data-state="'+escapeHtml(feedback.state)+'">'+escapeHtml(feedback.message)+'</div>' : '')+'</div>'
+        (feedback && !signed ? '<div class="quwork-result" data-state="'+escapeHtml(feedback.state)+'">'+escapeHtml(feedback.message)+'</div>' : '')+'</div>'
     }
     async function loadQuwork(withCredits=false) {
       const version = ++quworkVersion

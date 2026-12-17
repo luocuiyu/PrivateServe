@@ -211,6 +211,9 @@ select:focus, input:focus { border-color: #d780a8; }
   color: var(--warn); background: var(--warn-soft);
 }
 #quwork-checkin-status:not(:empty) { margin-top: 12px; font-weight: 600; }
+#quwork-checkin-status[data-state="done"]:not(:empty) { width: fit-content; max-width: 100%; padding: 5px 10px; }
+.quwork-signed { color: var(--ok); font-size: 11px; font-weight: 600; }
+.quwork-signed > span { font-weight: 800; }
 .quwork-result { grid-column: 1 / -1; }
 #quwork-block [data-state="pending"] { color: var(--accent-ink); background: var(--accent-soft); }
 #quwork-block [data-state="done"] { color: var(--ok); background: var(--ok-soft); }
