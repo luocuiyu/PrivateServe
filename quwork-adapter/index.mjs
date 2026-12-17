@@ -9,7 +9,7 @@ const messages = {
   401: 'QuWork 凭据已失效，请重新登录或更换令牌。',
   402: 'QuWork 积分不足。',
   403: 'QuWork 拒绝访问，请检查账号和模型权限。',
-  405: 'QuWork 拒绝了当前网络的请求。',
+  405: 'QuWork 拒绝了请求（HTTP 405）。请在 QuWork 官网核对服务状态，稍后重试。',
   429: 'QuWork 请求过于频繁，请稍后重试。'
 }
 function failure (status, message) {

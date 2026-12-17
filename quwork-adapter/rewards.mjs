@@ -40,7 +40,11 @@ export function createRewards (store, send) {
           if (target.enabled && target.accessToken === account.accessToken) Object.assign(target, updated)
         })
         problems.delete(id)
-      } catch {
+      } catch (error) {
+        if (error.status === 405) {
+          problems.set(id, error.message)
+          throw error
+        }
         problems.set(id, '积分登录续期失败，请重新网页登录。')
         throw failure(401, problems.get(id))
       }
@@ -147,7 +151,13 @@ export function createRewards (store, send) {
     const day = today()
     const previous = active(id).reward
     if (previous?.day === day && previous.state === 'done') return previous
-    const status = await read(id, 'daily-reward/status')
+    let status
+    try {
+      status = await read(id, 'daily-reward/status')
+    } catch (error) {
+      if (!error.status) throw error
+      throw failure(error.status, '未能核对签到状态，本次未提交领取。' + error.message)
+    }
     if (status.claimed === true) return record(id, day, 'done', '今日已签到')
     if (previous?.day === day && previous.state === 'unknown') return previous
     if (status.wechat_required) return record(id, day, 'blocked', '请先在 QuWork 绑定微信')
@@ -158,7 +168,12 @@ export function createRewards (store, send) {
     const pending = await record(id, day, 'unknown', '领取结果待确认，请到 QuWork 核对', true)
     if (today() !== day || (automatic && !store.state().autoCheckin)) return pending
     let result
-    try { result = await api(active(id), 'daily-reward/claim', true) } catch { return pending }
+    try {
+      result = await api(active(id), 'daily-reward/claim', true)
+    } catch (error) {
+      if (error.status === 405) return record(id, day, 'unknown', '领取结果待确认，今天仅核对状态。' + error.message)
+      return pending
+    }
     if (result.granted !== true && result.claimed !== true) return pending
     const points = Number(result.points)
     const message = result.granted && points > 0 && Number.isFinite(points) ? '签到成功，+' + points + ' 积分' : '今日已签到'

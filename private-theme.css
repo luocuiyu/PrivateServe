@@ -205,6 +205,16 @@ select:focus, input:focus { border-color: #d780a8; }
 .quwork-options label { display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
 .quwork-options input { margin: 0; accent-color: var(--accent-ink); }
 #quwork-block[aria-busy="true"] { opacity: .72; }
+#quwork-block [inert] { opacity: .65; }
+#quwork-checkin-status:not(:empty), .quwork-result {
+  padding: 9px 12px; border-radius: 9px; font-size: 12px; overflow-wrap: anywhere;
+  color: var(--warn); background: var(--warn-soft);
+}
+#quwork-checkin-status:not(:empty) { margin-top: 12px; font-weight: 600; }
+.quwork-result { flex: 1 0 100%; }
+#quwork-block [data-state="pending"] { color: var(--accent-ink); background: var(--accent-soft); }
+#quwork-block [data-state="done"] { color: var(--ok); background: var(--ok-soft); }
+#quwork-block [data-state="failed"] { color: var(--bad); background: var(--bad-soft); }
 #quwork-list .pool-account { flex-wrap: wrap; gap: 10px; }
 #quwork-list .pool-account-main { flex: 1 1 220px; overflow-wrap: anywhere; }
 #quwork-list .pool-account-actions { flex-wrap: wrap; }

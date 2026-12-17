@@ -168,6 +168,64 @@ test('check-in is opt-in, skips ineligible accounts and never repeats an uncerta
   }
 })
 
+test('QuWork reports a rejected status check without submitting a claim or exposing upstream HTML', async () => {
+  const calls = []
+  const client = createQuwork('', async url => {
+    calls.push(url.split('/').pop())
+    return new Response('<html>private-trace</html>', { status: 405 })
+  }, memoryVault(session))
+  const id = (await client.status()).selectedId
+  await assert.rejects(client.checkin(id), { status: 405, message: /未提交领取.*HTTP 405/ })
+  const [result] = await client.checkin('all')
+  assert.equal(result.state, 'failed')
+  assert.match(result.message, /HTTP 405/)
+  assert.doesNotMatch(result.message, /private-trace/)
+  assert.deepEqual(calls, ['status', 'status'])
+  assert.equal((await client.status()).accounts[0].reward, null)
+})
+
+test('QuWork confirms an existing check-in after a temporary 405 without trying to claim again', async () => {
+  let blocked = true
+  const calls = []
+  const client = createQuwork('', async (url, options) => {
+    calls.push([url.split('/').pop(), options.method || 'GET'])
+    if (url.endsWith('/refresh')) return new Response(null, { status: 405 })
+    if (blocked) return new Response(null, { status: 401 })
+    return Response.json({ data: { claimed: true, can_claim: false } })
+  }, memoryVault(session))
+  const id = (await client.status()).selectedId
+  await assert.rejects(client.checkin(id), { status: 405, message: /HTTP 405/ })
+  blocked = false
+  assert.equal((await client.checkin(id)).message, '今日已签到')
+  assert.equal((await client.status()).accounts[0].message, null)
+  assert.deepEqual(calls, [['status', 'GET'], ['refresh', 'GET'], ['status', 'GET']])
+})
+
+test('QuWork keeps check-in results per account and only verifies a rejected claim on retry', async () => {
+  const vault = memoryVault(session)
+  let posts = 0
+  const request = async (url, opts) => {
+    if (url.endsWith('/models')) return catalog()
+    if (url.endsWith('/status')) return Response.json({ data: { can_claim: true } })
+    if (url.endsWith('/claim')) {
+      posts++
+      if (opts.headers.Authorization === 'Bearer account-token') return new Response(null, { status: 405 })
+      return Response.json({ data: { granted: true, points: 3 } })
+    }
+    throw Error('Unexpected request')
+  }
+  const client = createQuwork('', request, vault)
+  await client.connect({ llmToken: 'second', accessToken: 'another-token' })
+  const [first, second] = await client.checkin('all')
+  assert.equal(first.state, 'unknown')
+  assert.match(first.message, /待确认.*HTTP 405/)
+  assert.equal(second.state, 'done')
+  assert.match(second.message, /\+3 积分/)
+  const restarted = createQuwork('', request, vault)
+  assert.equal((await restarted.checkin(first.id)).state, 'unknown')
+  assert.equal(posts, 2)
+})
+
 test('QuWork ranks by balance or the earliest verified expiry, then falls back to rotation', async () => {
   const used = []
   let queries = 0
