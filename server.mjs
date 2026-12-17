@@ -2330,7 +2330,9 @@ const server = http.createServer((req, res) => {
         try { body = JSON.parse(raw) } catch { writeJson(res, 400, { error: '无效的 JSON。' }); return }
         if (typeof body.model !== 'string' || body.model.length > 150) { writeJson(res, 400, { error: '请选择模型。' }); return }
         testUpstreamModel(body.model).then(result => writeJson(res, 200, result))
-          .catch(error => writeJson(res, 200, { ok: false, model: body.model, message: error.message, checkedAt: new Date().toISOString() }))
+          .catch(error => writeJson(res, 200, { ok: false, model: body.model, message: error.message,
+            ...(isPlatform(body.model) ? { status: error.status, kind: error.kind, balanceHint: error.balanceHint } : {}),
+            checkedAt: new Date().toISOString() }))
       }).catch(error => writeJson(res, 500, { error: error.message }))
       return
     }

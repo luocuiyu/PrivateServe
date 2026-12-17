@@ -11,6 +11,24 @@ const groups = Object.entries(platforms).flatMap(([id, p]) =>
   })))
 const sourceOf = model => model.split('/')[0]
 const inGroup = (record, source) => record.config.id + '-' + record.config.region === source
+const balanceTTL = 5 * 60 * 1000
+function recentBalance (info) {
+  if (!info.balanceError && !info.error && Date.now() - info.balance?.updatedAt < balanceTTL) return info.balance
+}
+
+// A zero balance is evidence about the account, not a replacement for an upstream error.
+function describeFailure (info, error) {
+  const balance = recentBalance(info)
+  if (balance && (error.status === 402 || error.kind === 'unclassified')) {
+    if (balance.remaining <= 0) {
+      error.balanceHint = '额度已耗尽 · 剩余 0 ' + balance.unit
+    } else if (error.status === 402) {
+      error.balanceHint = '计费受限 · 剩余 ' + balance.remaining.toLocaleString('zh-CN', { maximumFractionDigits: 8 }) + ' ' + balance.unit
+    }
+  }
+  info.lastError = error.status ? error.message : '上游请求失败，请稍后重试。'
+  info.lastKind = error.kind
+}
 export const isAccountModel = model => typeof model === 'string' && model.includes('/') && groups.some(g => g.source === sourceOf(model))
 
 export function createAccountPools (dir, request = fetch, vault = createVault(path.join(dir, 'accounts')), login = deviceLogin(request), bohr = createBohr(dir)) {
@@ -74,16 +92,17 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     try {
       if (!info.loading && (force || !info.checked || Date.now() - info.checked > (info.error ? 60000 : 600000))) {
         info.loading = client(uid).then(api => api.discover()).then(rows => {
-          Object.assign(info, { rows, error: null, needsLogin: false })
+          Object.assign(info, { rows, error: null, needsLogin: false, errorStatus: null })
         }).catch(error => {
           info.error = error.status ? error.message : '模型更新失败。'
+          info.errorStatus = error.status || 502
           info.needsLogin = error.status === 401
           if ([401, 403].includes(error.status)) info.rows = []
         }).finally(() => { info.checked = Date.now(); delete info.loading })
       }
       await info.loading
-      if ((credits || !info.balanceChecked) && !info.error && !info.checkingBalance) {
-        info.balanceChecked = true
+      if ((credits || !info.balanceChecked || Date.now() - info.balanceChecked > balanceTTL) && !info.error && !info.checkingBalance) {
+        info.balanceChecked = Date.now()
         info.checkingBalance = client(uid).then(api => api.balance()).then(balance => {
           Object.assign(info, { balance, balanceError: null })
         }).finally(() => { delete info.checkingBalance })
@@ -106,8 +125,10 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
       const chosen = !rotating && selected(g.source)[0]?.uid
       return { ...g, ...provider(g).availability(g.id, g.region), rotating,
         accounts: records.filter(a => inGroup(a, g.source)).map(({ uid, name, enabled, expires, refresh }) => {
-          const { rows, error, balance, balanceError, last, needsLogin } = cache(uid)
-          return { uid, name, enabled, fixed: chosen === uid, models: rows.length, error, balance, balanceError, last,
+          const info = cache(uid)
+          const { rows, error, balance, balanceError, last, needsLogin, lastError, lastKind } = info
+          return { uid, name, enabled, fixed: chosen === uid, models: rows.length, error, balance, balanceError, last, lastError, lastKind,
+            depleted: recentBalance(info)?.remaining <= 0,
             expires, renewable: !!refresh, needsLogin: !!needsLogin }
         }) }
     }) }
@@ -219,7 +240,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     await ready
     const sources = models && new Set(models.map(sourceOf))
     await Promise.all(records.filter(a => a.enabled && (!sources || sources.has(a.config.id + '-' + a.config.region)))
-      .map(a => refresh(a.uid, force)))
+      .map(a => refresh(a.uid, force, force)))
   }
   function matches (model) {
     const source = sourceOf(model)
@@ -236,11 +257,14 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     const models = new Map()
     for (const { source, name } of groups) {
       for (const account of selected(source)) {
+        const balance = recentBalance(cache(account.uid))
         for (const { routes, ...row } of cache(account.uid).rows) {
           const id = source + '/' + row.raw_id
+          // Only warn for the whole model if every eligible account reports zero.
+          const depleted = balance?.remaining <= 0 && models.get(id)?.depleted !== false
           const native = [...new Set([...(models.get(id)?.native || []), ...Object.keys(routes)])]
           const protocols = [...new Set([...native, ...(native.includes('chat') ? ['messages'] : [])])]
-          models.set(id, { ...row, id, native, protocols, responses: native.includes('responses'), region: source,
+          models.set(id, { ...row, id, native, protocols, depleted, responses: native.includes('responses'), region: source,
             vendor: row.vendor || name, created_at: new Date(0).toISOString() })
         }
       }
@@ -251,7 +275,10 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     await ensure([model])
     const id = sourceOf(model)
     const rows = matches(model)
-    if (!rows.length) throw problem(400, selected(id).map(a => cache(a.uid).error).find(Boolean) || '此账号没有可用的目标模型。')
+    if (!rows.length) {
+      const failed = selected(id).map(a => cache(a.uid)).find(info => info.error)
+      throw problem(failed?.errorStatus || 400, failed?.error || '此账号没有可用的目标模型。')
+    }
     const native = [...new Set(rows.flatMap(({ row }) => Object.keys(row.routes)))]
     return { id, name: groups.find(g => g.source === id).name, native, raw: rows[0].row.raw_id,
       async send (protocol, body, signal, version) {
@@ -274,14 +301,19 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
               if (signal.aborted || error.status !== 401 || !account.refresh) throw error
               response = await forward(await client(uid, account.config.key))
             }
+            if (info.needsLogin) Object.assign(info, { needsLogin: false, error: null, errorStatus: null })
             info.last = response.status
+            info.lastError = null
+            info.lastKind = null
             return response
           } catch (error) {
             info.last = error.status || 502
-            if (info.last === 401 && id === 'bohrium-cn') {
+            describeFailure(info, error)
+            if (info.last === 401) {
               info.needsLogin = true
-              info.error = '玻尔授权失效，请重新登录。'
-              info.rows = []
+              info.errorStatus = 401
+              info.error = '授权已失效，请重新登录。'
+              if (id === 'bohrium-cn') info.rows = []
             }
             if (signal.aborted || i + 1 === candidates.length || ![500, 502, 503, 504].includes(error.status)) throw error
           }

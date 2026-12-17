@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { createBohr } from './platforms/bohrium.mjs'
+import { bohrProblem, createBohr } from './platforms/bohrium.mjs'
 import { createAccountPools } from './platforms/account-pool.mjs'
 import { createPlatforms } from './platforms/index.mjs'
 
@@ -38,6 +38,41 @@ async function setup (t, run) {
   }
   return { dir, storage, bohr, restore, pool, manage, login }
 }
+
+test('bohr reports explicit errors without leaking CLI details or inferring billing from network failure', async t => {
+  for (const [code, http, status, hint] of [
+    ['NETWORK_ERROR', 503, 503, /网络/],
+    ['UPSTREAM_INVALID_GRANT', 502, 401, /重新登录/],
+    ['PERMISSION_DENIED', 403, 403, /权限/],
+    ['QUOTA_EXCEEDED', 429, 429, /用量已达上限/],
+    ['RATE_LIMITED', 429, 429, /频繁/],
+    ['BILLING_INSUFFICIENT', 402, 402, /光子余额不足/],
+    ['UPSTREAM_TIMEOUT', 504, 504, /超时/]
+  ]) {
+    const error = bohrProblem({ code, http, message: 'secret' })
+    assert.equal(error.status, status)
+    assert.match(error.message, hint)
+    assert.doesNotMatch(error.message, /secret/)
+  }
+  let code = 'UPSTREAM_ERROR'
+  const { login, pool } = await setup(t, async (home, args) => {
+    if (args.includes('--device')) return device
+    if (args.includes('--resume')) return {}
+    if (args.includes('whoami')) return { user_id: 42 }
+    if (args.includes('status')) return { logged_in: true }
+    if (args.includes('models')) return { models: ['deepseek-v4-flash-0731'] }
+    if (args[0] === 'billing') return { balance: 0 }
+    throw bohrProblem({ code, http: 502 })
+  })
+  await login()
+  const [model] = await pool.catalog()
+  assert.equal(model.depleted, true)
+  const target = await pool.resolve(model.id)
+  const send = () => target.send('chat', { messages: [{ role: 'user', content: 'hi' }] }, AbortSignal.timeout(1000))
+  await assert.rejects(send(), { status: 502, balanceHint: '额度已耗尽 · 剩余 0 光子' })
+  code = 'NETWORK_ERROR'
+  await assert.rejects(send(), error => error.kind === 'network' && !error.balanceHint)
+})
 
 test('bohr login, account separation, model catalog, photon balance, chat and cleanup', async t => {
   let user = 1, invoked = 0, file, fail = false

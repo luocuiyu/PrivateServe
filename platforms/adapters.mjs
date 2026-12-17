@@ -8,8 +8,8 @@ const chat = '/chat/completions'
 const protocols = { chat, responses: '/responses', messages: '/messages' }
 const miniModels = ['MiniMax-M2.7', 'MiniMax-M2.7-highspeed', 'MiniMax-M3', 'MiniMax-M3.1-Flash']
 
-export function problem (status, message) {
-  return Object.assign(new Error(message), { status })
+export function problem (status, message, kind) {
+  return Object.assign(new Error(message), { status, kind })
 }
 
 function number (n) {
@@ -125,7 +125,7 @@ export const platforms = {
       const host = config.region === 'global' ? 'https://agent.minimax.io' : 'https://agent.minimax.cn'
       const response = await get(host + '/minimax-cloud/api/v1/credit/details')
       const rows = (response.data || response).details
-      if (!Array.isArray(rows)) return []
+      if (!Array.isArray(rows) || !rows.length) return []
       const sum = key => rows.every(r => number(r[key]) != null) ? rows.reduce((total, r) => total + Number(r[key]), 0) : null
       return [sum('remaining_amount'), sum('granted_amount')]
     }
@@ -201,13 +201,21 @@ export function adapter (config, request) {
     try {
       response = await request(url, { method: body ? 'POST' : 'GET', headers, body, signal, redirect: 'error' })
     } catch {
-      throw problem(signal.aborted ? 504 : 502, signal.aborted ? '上游请求超时或已取消。' :
-        viaHub ? '无法连接本机 MiraiHub，请检查 8790 端口。' : platform.name + ' 连接失败，请检查网络。')
+      if (signal?.aborted) throw problem(504, '上游请求超时或已取消。', 'timeout')
+      throw problem(502, viaHub ? '无法连接本机 MiraiHub，请检查 8790 端口。' :
+        platform.name + ' 网络连接失败，请检查网络或代理设置。', 'network')
     }
     if (!response.ok || /text\/html/i.test(response.headers.get('content-type') || '')) {
       await response.body?.cancel().catch(() => {})
       const status = response.ok ? 502 : response.status
-      const hint = [401, 403].includes(status) ? '请检查授权有效期和访问权限。' : status === 429 ? '请求受限，请稍后重试。' : '请检查上游服务。'
+      const hint = {
+        401: viaHub ? '本机 MiraiHub 授权失效，请检查凭据。' : '授权无效或已过期，请重新登录或更新凭据。',
+        402: '积分不足或计费权限受限，请核对余额和套餐。',
+        403: '访问被拒绝，请检查账号权限和地区限制。',
+        408: '请求超时，请稍后重试。',
+        429: '请求频率或用量受限，请稍后重试。',
+        504: '上游响应超时，请稍后重试。'
+      }[status] || (status >= 500 ? '上游服务异常，请稍后重试。' : '请求未被接受，请检查模型和参数。')
       throw problem(status, platform.name + ' 返回 HTTP ' + status + '。' + hint)
     }
     return response

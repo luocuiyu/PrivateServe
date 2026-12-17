@@ -102,6 +102,46 @@ test('device PKCE, isolation, account selection, rotation, retry and usage attri
   assert.equal(storage.saved, null)
 })
 
+test('account errors use current balances only, respect rotation and retain the actual request status', async () => {
+  const storage = vault()
+  storage.saved = { rotation: [], records: ['A', 'B'].map(uid => ({
+    uid, name: uid, enabled: true, expires: Date.now() + 3600000, config: { id: 'minimax', mode: 'direct', region: 'cn', key: uid }
+  })) }
+  let amount = 0.3, status = 402
+  const request = async (url, { headers }) => {
+    if (url.endsWith('/profile')) return Response.json({ user_id: '1' })
+    if (url.endsWith('/credit/details')) {
+      const remaining = headers.Authorization === 'Bearer A' ? amount : 5
+      return Response.json({ details: remaining == null ? [] : [{ remaining_amount: remaining, granted_amount: 1981 }] })
+    }
+    if (!status) throw Error('private network failure')
+    return new Response('sensitive', { status })
+  }
+  const pool = createAccountPools('', request, storage)
+  const model = source + '/MiniMax-M2.7'
+  const send = async () => (await pool.resolve(model)).send('messages', {}, AbortSignal.timeout(1000))
+  const account = async () => (await pool.status()).groups.find(g => g.source === source).accounts[0]
+  await assert.rejects(send(), { status: 402, balanceHint: '计费受限 · 剩余 0.3 积分' })
+  assert.equal((await account()).depleted, false)
+  amount = 0
+  assert.equal((await pool.catalog(true))[0].depleted, true)
+  await assert.rejects(send(), { status: 402, balanceHint: '额度已耗尽 · 剩余 0 积分' })
+  await pool.manage({ source, action: 'rotate' })
+  assert.equal((await pool.catalog())[0].depleted, false)
+  await pool.manage({ source, action: 'select', uid: 'A' })
+  amount = null
+  assert.equal((await pool.catalog(true))[0].depleted, false)
+  assert.match((await account()).balanceError, /未提供余额/)
+  await assert.rejects(send(), error => error.status === 402 && !error.balanceHint)
+  for (const [http, hint] of [[0, /网络/], [403, /访问被拒绝/], [429, /频率/], [401, /重新登录/]]) {
+    status = http
+    await assert.rejects(send(), { status: http || 502, message: hint })
+    const entry = await account()
+    assert.equal(entry.needsLogin, http === 401)
+    assert.doesNotMatch(entry.lastError, /sensitive|private|积分不足/)
+  }
+})
+
 test('KroWork authorized client, slow_down and domain validation', async () => {
   let now = Date.now(), polls = 0, host = 'auth.kro.work'
   const provider = deviceLogin(async (url, options) => {

@@ -13,6 +13,25 @@ const invalid = () => problem(502, '玻尔 CLI 返回格式异常，请检查版
 const relogin = () => problem(401, '玻尔授权失效，请重新登录。')
 const profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
+// Use bohr schemas errors. CLI messages and hints can include private arguments.
+export function bohrProblem (error) {
+  const code = String(error?.code || '')
+  const http = Number(error?.http)
+  if (code === 'NETWORK_ERROR') return problem(503, '无法连接玻尔，请检查网络或代理设置。', 'network')
+  if (code === 'UPSTREAM_TIMEOUT' || http === 504) return problem(504, '玻尔响应超时，请稍后重试。', 'timeout')
+  if (code === 'AUTH_CANCELLED') return problem(400, '已取消玻尔授权。')
+  if (/^AUTH_/.test(code) || code === 'UPSTREAM_INVALID_GRANT' || http === 401) return relogin()
+  if (code === 'PERMISSION_DENIED' || http === 403) return problem(403, '玻尔拒绝访问，请检查账号权限。')
+  if (code === 'BILLING_INSUFFICIENT') return problem(402, '玻尔光子余额不足，请刷新光子。')
+  if (http === 402) return problem(402, '玻尔光子不足或计费权限受限，请核对余额和套餐。')
+  if (code === 'QUOTA_EXCEEDED') return problem(429, '玻尔用量已达上限，请检查额度和重置时间。')
+  if (code === 'RATE_LIMITED' || http === 429) return problem(429, '玻尔请求过于频繁，请稍后再试。')
+  if (http === 400 || /VALIDATION/.test(code)) return problem(400, '请检查玻尔模型和请求参数。')
+  if (code === 'UPSTREAM_INVALID_RESPONSE') return invalid()
+  if (code === 'UPSTREAM_UNAVAILABLE') return problem(503, '玻尔服务暂不可用，请稍后重试。')
+  return problem(502, '玻尔请求失败，上游未说明具体原因。', 'unclassified')
+}
+
 // Do not inherit credentials, issuer overrides, or the user's active CLI profile.
 function execute (home, args, { signal, timeout = 20000 } = {}) {
   const env = { HOME: home, USERPROFILE: home, LOCALAPPDATA: home, APPDATA: home }
@@ -27,16 +46,7 @@ function execute (home, args, { signal, timeout = 20000 } = {}) {
       if (err?.code === 'ENOENT') return reject(problem(503, '未找到玻尔 CLI 或本机账号目录。'))
       let result
       try { result = JSON.parse(stdout) } catch { return reject(invalid()) }
-      if (err || result?.ok === false) {
-        const code = String(result?.error?.code || '')
-        const http = Number(result?.error?.http)
-        if (/^AUTH_/.test(code) || http === 401) return reject(relogin())
-        if (http === 429) return reject(problem(429, '玻尔请求过于频繁，请稍后再试。'))
-        if (http === 403) return reject(problem(403, '当前玻尔账号无权执行此操作。'))
-        if (http === 402 || /INSUFFICIENT|QUOTA/.test(code)) return reject(problem(402, '玻尔光子额度不足。'))
-        if (http === 400 || /VALIDATION/.test(code)) return reject(problem(400, '请检查玻尔模型和请求参数。'))
-        return reject(problem(502, '玻尔 CLI 请求失败，请检查网络和账号权限。'))
-      }
+      if (err || result?.ok === false) return reject(bohrProblem(result?.error))
       resolve(result?.ok === true ? result.data : result)
     })
     child.stdin?.end()

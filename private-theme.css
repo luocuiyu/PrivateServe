@@ -530,6 +530,10 @@ a.dashboard-stat small { color: var(--accent-ink); }
 .model-status { display: block; overflow: visible; max-height: none; }
 .model-status.is-ok { color: var(--ok); }
 .model-status.is-error { color: var(--bad); }
+.model-status.is-error > strong { display: block; font-weight: 600; }
+.model-status.is-error > span { display: block; margin-top: 3px; line-height: 1.6; color: var(--ink-2); }
+.model-status .account-link { color: var(--accent-ink); white-space: nowrap; text-underline-offset: 3px; }
+.direct-balance .badge { margin-left: 4px; vertical-align: middle; }
 .model-row .btn { align-self: stretch; }
 
 .update-actions { gap: 12px; flex-wrap: wrap; }

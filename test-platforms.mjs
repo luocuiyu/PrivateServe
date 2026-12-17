@@ -21,6 +21,9 @@ function mockUpstream () {
         token_type: 'Bearer', expires_in: 3600 })
     }
     const body = options.body && JSON.parse(options.body)
+    if (body?.model === 'MiniMax-M2.7' && options.headers?.Authorization === 'Bearer private-access') {
+      return new Response('private-billing-response', { status: 402 })
+    }
     if (options.headers?.Authorization === 'Bearer invalid' || body?.reject) return new Response('secret-value', { status: 401 })
     if (hostname === '127.0.0.1' && port === '8790') {
       if (pathname === '/v1/balance') return Response.json({ remaining: 0 })
@@ -154,9 +157,18 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   assert.doesNotMatch(JSON.stringify(connected), /private-access|private-refresh/)
   const account = connected.groups.find(g => g.source === source).accounts[0]
   assert.equal(account.balance.remaining, 5)
+  const billing = await (await call('/admin/upstreams/test', { model: source + '/MiniMax-M2.7' })).json()
+  assert.equal(billing.ok, false)
+  assert.equal(billing.status, 402)
+  assert.match(billing.message, /HTTP 402.*积分不足或计费权限受限/)
+  assert.match(billing.balanceHint, /剩余 5 积分/)
+  assert.doesNotMatch(JSON.stringify(billing), /private-billing-response|private-access|额度已耗尽/)
+  const status = async () => (await (await call(accounts)).json()).groups.find(g => g.source === source).accounts[0]
+  assert.match((await status()).lastError, /计费权限/)
   const direct = source + '/MiniMax-M3'
   const streamed = await call('/v1/messages', { model: direct, stream: true })
   assert.match(await streamed.text(), /data: sample/)
+  assert.equal((await status()).lastError, null)
   assert.ok((await (await call('/admin/usage')).json()).rows.some(row => row.account === account.uid && row.model === direct))
   assert.ok((await (await call('/v1/models')).json()).data.some(row => row.id === model))
   assert.equal((await call('/v1/messages', { model })).status, 400)
