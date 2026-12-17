@@ -14,6 +14,12 @@ function mockUpstream () {
   globalThis.fetch = async (url, options = {}) => {
     const { hostname, pathname, port } = new URL(url)
     if (hostname === '127.0.0.1' && port !== '8790') return original(url, options)
+    if (hostname === 'account.minimax.io') {
+      if (pathname.endsWith('/device/code')) return Response.json({ verification_uri: 'https://account.minimax.io/verify',
+        user_code: 'TEST', device_code: 'private-device', expires_in: 300, interval: 1 })
+      if (pathname.endsWith('/token')) return Response.json({ access_token: 'private-access', refresh_token: 'private-refresh',
+        token_type: 'Bearer', expires_in: 3600 })
+    }
     const body = options.body && JSON.parse(options.body)
     if (options.headers?.Authorization === 'Bearer invalid' || body?.reject) return new Response('secret-value', { status: 401 })
     if (hostname === '127.0.0.1' && port === '8790') {
@@ -29,7 +35,7 @@ function mockUpstream () {
     } })
     if (pathname.endsWith('/credit/balance')) return Response.json({ totalCredits: 12 })
     if (pathname === '/api/v1/model-manager/models') return Response.json({ data: { models: [{ slug: 'astro' }, { slug: 'hidden', hidden: true }] } })
-    if (pathname.endsWith('/user/profile')) return Response.json({ data: { id: 1 } })
+    if (pathname.endsWith('/user/profile')) return Response.json({ data: { id: 1, user_id: 'one' } })
     if (pathname.endsWith('/credit/details')) return Response.json({ details: [{ remaining_amount: 5, granted_amount: 10 }] })
     if (pathname.endsWith('/model_catalog')) return Response.json({ categories: [{ type: 'chat', models: [{ name: 'panda' }] }] })
     if (pathname.endsWith('/points/v1/balance')) return Response.json({ available_points: 0 })
@@ -138,6 +144,20 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   }
   assert.equal((await (await call('/admin/upstreams/test', { model })).json()).protocol, 'responses')
   key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
+  const accounts = '/admin/platforms/accounts'
+  const source = 'minimax-global'
+  const started = await (await call(accounts, { action: 'begin', source })).json()
+  assert.equal(started.code, 'TEST')
+  assert.doesNotMatch(JSON.stringify(started), /private-device/)
+  await new Promise(resolve => setTimeout(resolve, started.interval + 50))
+  const connected = await (await call(accounts, { action: 'poll', source, session: started.session })).json()
+  assert.doesNotMatch(JSON.stringify(connected), /private-access|private-refresh/)
+  const account = connected.groups.find(g => g.source === source).accounts[0]
+  assert.equal(account.balance.remaining, 5)
+  const direct = source + '/MiniMax-M3'
+  const streamed = await call('/v1/messages', { model: direct, stream: true })
+  assert.match(await streamed.text(), /data: sample/)
+  assert.ok((await (await call('/admin/usage')).json()).rows.some(row => row.account === account.uid && row.model === direct))
   assert.ok((await (await call('/v1/models')).json()).data.some(row => row.id === model))
   assert.equal((await call('/v1/messages', { model })).status, 400)
   const stream = await call('/v1/responses', { model, stream: true })

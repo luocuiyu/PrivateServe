@@ -1171,7 +1171,7 @@ async function proxyNative (req, res, route, body) {
   try {
     let upstream
     if (isPlatform(body.model)) {
-      const target = await connected.resolve(body.model)
+      const target = await connected.resolve(body.model, id => { res.trace.account = id })
       res.trace.account = target.id
       const protocol = route === '/chat/completions' ? 'chat' : route.slice(1)
       if (protocol === 'messages' && !target.native.includes('messages') && target.native.includes('chat')) {
@@ -2036,13 +2036,21 @@ const server = http.createServer((req, res) => {
       writeJson(res, 200, statistics.history(), { 'Cache-Control': 'no-store' })
       return
     }
-    if (route === '/admin/platforms' || route === '/admin/platforms/balance') {
+    if (route === '/admin/platforms' || route === '/admin/platforms/balance' || route === '/admin/platforms/accounts') {
       const handle = async () => {
-        if (req.method === 'GET') return route.endsWith('/balance') ? connected.balance(url.searchParams.get('id')) : connected.status()
-        if (req.method !== 'POST' || route !== '/admin/platforms') throw Object.assign(new Error('无效操作。'), { status: 405 })
+        const accounts = route.endsWith('/accounts')
+        if (accounts && (!allowedOrigins.has('http://' + req.headers.host) ||
+          (req.method === 'POST' && !/^application\/json\b/i.test(req.headers['content-type'] || '')))) {
+          throw Object.assign(new Error('仅限本机控制台操作。'), { status: 403 })
+        }
+        if (req.method === 'GET') {
+          if (accounts) return connected.accounts.status()
+          return route.endsWith('/balance') ? connected.balance(url.searchParams.get('id')) : connected.status()
+        }
+        if (req.method !== 'POST' || route.endsWith('/balance')) throw Object.assign(new Error('无效操作。'), { status: 405 })
         let input
         try { input = JSON.parse(await readBody(req)) } catch { throw Object.assign(new Error('无效的平台配置。'), { status: 400 }) }
-        return connected.manage(input)
+        return accounts ? connected.accounts.manage(input) : connected.manage(input)
       }
       handle().then(result => writeJson(res, 200, result, { 'Cache-Control': 'no-store' }))
         .catch(error => writeJson(res, error.status || 500, { error: error.status ? error.message : '平台配置或加密存储失败。' }))

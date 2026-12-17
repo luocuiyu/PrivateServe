@@ -1,12 +1,13 @@
 import path from 'node:path'
+import { createAccountPools, isAccountModel } from './account-pool.mjs'
 import { createVault } from '../quwork-adapter/vault.mjs'
 import { adapter, hasQuota, platforms, problem, validateConfig } from './adapters.mjs'
 
 const methods = ['chat', 'messages', 'responses']
 const idOf = model => String(model).split('/')[0]
-export const isPlatform = model => typeof model === 'string' && model.includes('/') && Object.hasOwn(platforms, idOf(model))
+export const isPlatform = model => isAccountModel(model) || (typeof model === 'string' && model.includes('/') && Object.hasOwn(platforms, idOf(model)))
 
-export function createPlatforms (dir, request = fetch, vault = createVault(path.join(dir, 'platforms'))) {
+export function createPlatforms (dir, request = fetch, vault = createVault(path.join(dir, 'platforms')), accounts = createAccountPools(dir, request)) {
   const entries = new Map()
   const pending = new Set()
   let locked = false
@@ -97,11 +98,16 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
   }
 
   function supports (model, protocol) {
+    if (isAccountModel(model)) return accounts.supports(model, protocol)
     const { row } = lookup(model)
     return !!(row && (row.routes[protocol] || (protocol === 'messages' && row.routes.chat)))
   }
 
   async function ensure (models, refresh = false) {
+    await Promise.all([ensurePlatforms(models, refresh), accounts.ensure(models, refresh)])
+  }
+
+  async function ensurePlatforms (models, refresh = false) {
     await ready
     const targets = models ? new Set(models.map(idOf)) : null
     await Promise.all([...entries].map(([id, entry]) => {
@@ -110,13 +116,14 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
   }
 
   async function catalog (refresh = false) {
-    await ensure(null, refresh)
-    return [...entries].flatMap(([id, entry]) => !entry.enabled ? [] : entry.rows.map(({ routes, ...row }) => {
+    const [, extra] = await Promise.all([ensurePlatforms(null, refresh), accounts.catalog(refresh)])
+    const configured = [...entries].flatMap(([id, entry]) => !entry.enabled ? [] : entry.rows.map(({ routes, ...row }) => {
       const model = id + '/' + row.raw_id
       return { ...row, id: model, region: id, vendor: row.vendor || platforms[id].name,
         protocols: methods.filter(p => supports(model, p)), native: Object.keys(routes),
         responses: !!routes.responses, created_at: new Date(0).toISOString() }
     }))
+    return configured.concat(extra)
   }
 
   async function balance (id) {
@@ -126,8 +133,9 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
     return adapter(entry.config, request).balance()
   }
 
-  async function resolve (model) {
-    await ensure([model])
+  async function resolve (model, onAccount) {
+    if (isAccountModel(model)) return accounts.resolve(model, onAccount)
+    await ensurePlatforms([model])
     const { id, entry, row } = lookup(model)
     if (!row) throw problem(400, entry?.error || '该平台未启用或模型不在当前目录。')
     const client = adapter(entry.config, request)
@@ -151,5 +159,5 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
     if (typeof reply !== 'string' || !reply.trim()) throw problem(502, '上游未返回有效文本。')
     return { ok: true, model, region: target.id, protocol, latencyMs: Date.now() - start, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
   }
-  return { status, manage, catalog, ensure, supports, balance, resolve, test }
+  return { status, manage, catalog, ensure, supports, balance, resolve, test, accounts }
 }

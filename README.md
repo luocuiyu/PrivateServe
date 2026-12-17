@@ -4,6 +4,20 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
+## 更多账号（开发版）
+
+进入「来源与账号 → 更多账号」，选择地区并点击「登录」。在官方授权页核对设备码，确认后回到 PrivateServe。授权只用于当前平台和地区。Windows 使用当前用户的 DPAPI 加密保存，其他系统仅在本次运行期间有效。
+
+| 来源 | 授权条件 | 模型 ID 前缀 |
+| --- | --- | --- |
+| MiniMax Code | 国内版和国际版分开登录，采用 [MCode 公共设备授权流程](https://github.com/MiniMax-AI/minimax-code/tree/main/packages/oauth-core) | `minimax-cn/`、`minimax-global/` |
+| KroWork | 需有获准使用设备授权的公开客户端。启动网关前按地区设置应用 ID 环境变量 `PRIVATESERVE_KROWORK_CN_CLIENT_ID` 或 `PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID` | `krowork-cn/`、`krowork-global/` |
+| 华为 CodeArts | 华北北京四的 [IAM 身份中心](https://support.huaweicloud.com/api-identitycenter/StartDeviceAuthorization.html) 用户门户。选择具有 CodeArts 权限的委托，临时授权到期后重新登录 | `codearts-cn/` |
+
+在账号旁直接查看和刷新积分。在「⋯」中指定、重命名、停用或移除账号。指定模式仅使用选中的账号，开启轮换后按模型和协议选择账号。限流或权限不足时不会换号重试。重新登录同一身份会更新授权并保留备注名。移除只清除本机记录。
+
+以上流程已用模拟接口测试，实际可用性取决于平台授权和账号权益。玻尔、讯飞星辰和小浣熊尚未接入独立登录。
+
 ## v0.12.1
 
 WorkBuddy 账号池顶部新增独立的「国内版登录」和「国际版登录」。两个地区分别显示等待授权、重新打开登录页和登录结果。一个地区等待授权时仍可登录另一个地区。「凭据导入到」仅影响文件导入。
