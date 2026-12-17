@@ -163,6 +163,9 @@
         </header>
         <div id="quwork-checkin-status" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="quwork-options" hidden>
+          <div class="quwork-columns" aria-hidden="true">
+            <span>账号信息</span><span>剩余积分</span><span>积分明细</span><span>每日签到</span><span>账号操作</span>
+          </div>
           <div id="quwork-list"></div>
           <details class="account-setting">
             <summary>轮换与自动签到<span id="quwork-policy"></span></summary>
@@ -701,13 +704,19 @@
       if (!account.enabled) return '<small>账号已停用</small>'
       if (!account.creditsAvailable) return '<small>仅模型令牌 · 网页登录后可查积分</small>'
       const item = quworkBalances.get(account.id)
-      if (!item || item.loading) return '<small>正在读取积分…</small>'
-      if (item.error) return '<span class="wb-error">积分查询失败</span><small>'+escapeHtml(item.error)+'</small>'
+      const loading = !item || item.loading
+      const refresh = '<button type="button" data-quwork="balance" title="刷新积分" aria-label="刷新 '+
+        escapeHtml(account.name)+' '+escapeHtml(account.id)+' 的积分"'+(loading?' disabled':'')+'>'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg></button>'
+      if (loading) return '<div class="quwork-amount"><small>正在读取积分…</small>'+refresh+'</div>'
+      if (item.error) return '<div class="quwork-amount"><span class="wb-error">积分查询失败</span>'+refresh+'</div><small>'+escapeHtml(item.error)+'</small>'
       const balance = item.balance
-      const detail = '永久 '+creditAmount(balance.permanent)+' · 限时 '+creditAmount(balance.limited)+' · 订阅 '+creditAmount(balance.subscription)
+      const detail = ['永久 '+creditAmount(balance.permanent),'限时 '+creditAmount(balance.limited),'订阅 '+creditAmount(balance.subscription)]
       const expiry = balance.expiresAt ? '最近到期 '+new Date(balance.expiresAt).toLocaleString('zh-CN',{hour12:false}) : ''
-      return '<span>剩余 <strong>'+creditAmount(balance.total)+'</strong> 积分</span><small>'+detail+'</small>'+
-        (expiry?'<small>'+expiry+'</small>':'')+'<small>'+item.updated+' 更新</small>'
+      return '<div><div class="quwork-amount"><strong>'+creditAmount(balance.total)+'</strong><span class="quwork-unit"> 积分</span>'+refresh+'</div>'+
+        '<small>'+item.updated+' 更新</small></div>'+
+        '<div class="quwork-breakdown"><div>'+detail.map(text=>'<span>'+text+'</span>').join(' · ')+'</div>'+
+        (expiry?'<small>'+expiry+'</small>':'')+'</div>'
     }
     function updateQuworkRefresh() {
       const pending = [...quworkBalances.values()].some(item=>item.loading)
@@ -723,7 +732,6 @@
         const row = $('quwork-list').querySelector('[data-quid="'+id+'"]')
         if (row) {
           row.querySelector('.quwork-balance').innerHTML = quworkBalance(account)
-          row.querySelector('[data-quwork="balance"]').disabled = request.loading
         }
         updateQuworkRefresh()
       }
@@ -741,34 +749,39 @@
     }
     function accountRow(account, state) {
       const selected = account.id === state.selectedId
-      const details = [account.models+' 个模型']
-      if (account.lastStatus) details.push(account.lastStatus===200?'上次请求成功':'上次请求 HTTP '+account.lastStatus)
+      const details = []
+      if (account.lastStatus && account.lastStatus!==200) details.push('上次请求 HTTP '+account.lastStatus)
       if (account.coolingUntil) details.push('冷却至 '+new Date(account.coolingUntil).toLocaleTimeString('zh-CN'))
       const result = checkinResults.get(account.id)
       const reward = result && result.state!=='failed' ? result : account.reward
-      const badge = selected ? '<span class="pool-next">'+(state.rotate?'默认':'当前指定')+'</span>' : ''
-      const button = (action, name, danger=false) => '<button type="button" data-quwork="'+action+'" class="btn'+(danger?' danger':'')+'"'+
-        (action==='balance'?' aria-label="刷新 '+escapeHtml(account.name)+' '+escapeHtml(account.id)+' 的积分"':'')+
-        (action==='balance' && quworkBalances.get(account.id)?.loading?' disabled':'')+'>'+name+'</button>'
-      const actions = []
-      if (account.enabled) {
-        if (account.creditsAvailable) {
-          actions.push(button('balance','刷新积分'))
-          if (reward?.state!=='done') actions.push(button('checkin',reward?.state==='unknown'?'核对签到':'签到'))
-        }
-        if (state.rotate || !selected) actions.push(button('select','指定'))
-      }
-      const management=button('rename','重命名')+button('enabled',account.enabled?'停用':'启用')+button('remove','移除',true)
+      const id = escapeHtml(account.id), name = escapeHtml(account.name)
+      const button = (action, text) => '<button type="button" data-quwork="'+action+'" class="btn">'+text+'</button>'
       const feedback = result || reward
       const signed = feedback?.state==='done'
-        ? '<span class="quwork-signed"><span aria-hidden="true">✓</span> '+escapeHtml(feedback.message)+'</span>' : ''
+      let checkin = '<span class="quwork-na">—</span>'
+      if (account.enabled && account.creditsAvailable) {
+        checkin = signed ? '<span class="quwork-signed"><span aria-hidden="true">✓</span> '+escapeHtml(feedback.message)+'</span>'
+          : button('checkin',reward?.state==='unknown'?'核对签到':'签到')
+      }
+      const selectedNow = selected && !state.rotate
+      const select = !account.enabled ? button('enabled','启用') :
+        selectedNow ? '<span class="pool-next">当前指定</span>' : button('select','设为当前')
+      const menuId = 'quwork-more-'+id
+      const menu = '<button type="button" class="quwork-more" popovertarget="'+menuId+'" title="更多操作" aria-label="'+name+' '+id+' 的更多操作">'+
+        '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button>'+
+        '<div id="'+menuId+'" class="quwork-menu" popover="auto">'+button('rename','重命名')+
+        (account.enabled?button('enabled','停用'):'')+button('remove','移除账号')+'</div>'
       const info = account.message && !feedback?.message?.includes(account.message) ? account.message : ''
-      return '<div class="pool-account" data-quid="'+escapeHtml(account.id)+'"><div class="pool-account-main">'+
-        '<div class="wb-identity"><strong>'+escapeHtml(account.name)+'</strong>'+badge+signed+'</div>'+
-        '<code>'+escapeHtml(account.id)+'</code><small>'+escapeHtml(details.join(' · '))+'</small>'+
+      return '<div class="pool-account" data-quid="'+id+'"><div class="pool-account-main">'+
+        '<div class="wb-identity"><strong>'+name+'</strong>'+
+        (account.lastStatus===200?'<span class="quwork-success" title="上次请求成功" role="img" aria-label="上次请求成功"></span>':'')+
+        '<small>'+escapeHtml(account.models)+' 个模型</small>'+
+        (selected && state.rotate?'<span class="pool-next">默认</span>':'')+'</div>'+
+        '<small><code>'+id+'</code>'+escapeHtml(details.map(d=>' · '+d).join(''))+'</small>'+
         (info?'<small>'+escapeHtml(info)+'</small>':'')+'</div>'+
         '<div class="wb-balance quwork-balance" aria-live="polite">'+quworkBalance(account)+'</div>'+
-        '<div class="pool-account-actions"><div>'+actions.join('')+'</div><div class="account-management">'+management+'</div></div>'+
+        '<div class="quwork-checkin">'+checkin+'</div>'+
+        '<div class="pool-account-actions">'+select+menu+'</div>'+
         (feedback && !signed ? '<div class="quwork-result" data-state="'+escapeHtml(feedback.state)+'">'+escapeHtml(feedback.message)+'</div>' : '')+'</div>'
     }
     async function loadQuwork(withCredits=false) {
@@ -914,7 +927,9 @@
     }
     $('quwork-list').onclick=e=>{
       const button=e.target.closest('[data-quwork]')
-      if(button)updateQuwork(button.dataset.quwork,button.closest('[data-quid]').dataset.quid)
+      if(!button)return
+      button.closest('.quwork-menu')?.hidePopover()
+      updateQuwork(button.dataset.quwork,button.closest('[data-quid]').dataset.quid)
     }
     $('quwork-rotate').onchange=e=>updateQuwork('rotate','',e.target.checked)
     $('quwork-strategy').onchange=e=>updateQuwork('strategy','',e.target.value)
