@@ -4,7 +4,11 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
-## v0.13.0
+## v0.14.0
+
+- Windows 桌面版新增 KroWork 国内版短信验证码和邮箱密码登录。国际版暂不开放，已有账号记录保留。
+- 模型测试失败时区分计费限制、授权失效和网络问题，提供账号余额信息。
+- 优化「界面设置」，默认关闭窗口时最小化到托盘。新增开机自动启动开关，默认关闭。
 
 ### 更多账号与模型路由
 
