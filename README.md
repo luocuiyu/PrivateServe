@@ -4,7 +4,15 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 [下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest) · [查看全部版本](https://github.com/luocuiyu/PrivateServe/releases)
 
-## 模型平台（开发版）
+## v0.12.0
+
+### 来源与账号
+
+- QuWork 和 WorkBuddy 按账号对齐余额、明细和操作。点击余额旁的刷新图标更新单个账号，重命名、停用或移除等操作收进「⋯」菜单。
+- 夸克 KBot 并排显示当前、5 小时和 7 天额度。扩展上游优先展示已保存的来源，首次使用时自动展开添加表单。
+- 总览可直接跳到来源管理。模型目录显示新增平台的协议，模型池按请求协议筛选成员，CC Switch 导入前检查兼容性。
+
+### 六个新增模型平台
 
 在「来源与账号 → 模型平台」选择平台，填写本人获授权的凭据。获取目录或核验账号后启用，每个平台可保存一份配置。Windows 版用当前用户的 DPAPI 加密保存，其他系统仅保存在内存。令牌过期后请点「更新授权」。移除平台会清除本机保存的该平台配置。
 
