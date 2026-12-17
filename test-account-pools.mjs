@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { createPlatforms } from './platforms/index.mjs'
 import { createAccountPools } from './platforms/account-pool.mjs'
 import { deviceLogin } from './platforms/device-login.mjs'
@@ -140,6 +140,92 @@ test('account errors use current balances only, respect rotation and retain the 
     assert.equal(entry.needsLogin, http === 401)
     assert.doesNotMatch(entry.lastError, /sensitive|private|积分不足/)
   }
+})
+
+test('KroWork browser login isolates callbacks, verifies identity, routes models and renews with the same client', async () => {
+  const source = 'krowork-cn', issuer = 'https://auth.krowork.com/realms/krow'
+  const storage = vault()
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const encode = obj => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  let params, bad = '', renewals = 0, sends = 0, now = Date.now()
+  const request = async (url, { body, headers }) => {
+    if (url === issuer + '/protocol/openid-connect/token') {
+      assert.equal(body.get('client_id'), 'app-cn')
+      if (body.get('grant_type') === 'refresh_token') {
+        assert.equal(body.get('refresh_token'), token.refresh_token)
+        renewals++
+      } else {
+        assert.equal(body.get('grant_type'), 'authorization_code')
+        assert.equal(body.get('redirect_uri'), params.get('redirect_uri'))
+        assert.equal(body.get('code'), 'test-code')
+        assert.equal(createHash('sha256').update(body.get('code_verifier')).digest('base64url'), params.get('code_challenge'))
+      }
+      const iat = Math.floor(now / 1000)
+      const claims = { iss: issuer, sub: 'user', aud: 'app-cn', iat, exp: iat + 3600, nonce: params.get('nonce') }
+      if (bad) claims[bad] = 'mismatch'
+      const text = encode({ alg: 'RS256', kid: 'one' }) + '.' + encode(claims)
+      const signature = sign('sha256', Buffer.from(text), privateKey).toString('base64url')
+      return Response.json({ ...token, id_token: text + '.' + (bad === 'signature' ? 'invalid' : signature) })
+    }
+    if (url.endsWith('/certs')) return Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'one' }] })
+    if (url.endsWith('/userinfo')) return Response.json({ sub: 'user', name: 'Kro Test' })
+    if (url.endsWith('/config/model-map')) return Response.json({ models: { chat: { provider_type: 'openai-chat' } } })
+    if (url.endsWith('/credit/balance')) return Response.json({ totalCredits: 18 })
+    if (url.endsWith('/chat/completions')) {
+      assert.equal(headers['x-user-id'], 'user')
+      if (!sends++) return new Response('', { status: 401 })
+      return Response.json({ ok: true })
+    }
+    throw Error('unexpected request')
+  }
+  const login = deviceLogin(request, { PRIVATESERVE_KROWORK_CN_CLIENT_ID: 'device-only' }, () => now)
+  const pools = createAccountPools('', request, storage, login)
+  const manage = (action, extra) => pools.manage({ source, action, ...extra }, 9821)
+  const begin = async (clientId = 'app-cn') => {
+    const result = await manage('begin', { method: 'browser', clientId })
+    const url = new URL(result.url)
+    params = url.searchParams
+    assert.equal(url.origin + url.pathname, issuer + '/protocol/openid-connect/auth')
+    assert.equal(params.get('code_challenge_method'), 'S256')
+    assert.equal(params.get('redirect_uri'), 'http://127.0.0.1:9821/oauth/krowork/cn/callback')
+    assert.notEqual(params.get('state'), result.session)
+    assert.doesNotMatch(JSON.stringify(result), /verifier/)
+    return { session: result.session }
+  }
+  const callback = (extra = {}, region = 'cn') => pools.kroCallback(region,
+    new URLSearchParams({ state: params.get('state'), iss: issuer, code: 'test-code', ...extra }))
+  await assert.rejects(begin('bad id'), { status: 400 })
+  const cancelled = await begin()
+  await manage('cancel', cancelled)
+  assert.equal(callback(), false)
+  const session = await begin()
+  assert.equal(callback({ state: 'wrong' }), false)
+  assert.equal(callback({ iss: 'https://other.invalid' }), false)
+  assert.equal(callback({}, 'global'), false)
+  assert.equal((await manage('poll', session)).pending, true)
+  assert.equal(callback(), true)
+  assert.equal(callback(), false)
+  const status = await manage('poll', session)
+  const group = status.groups.find(g => g.source === source)
+  assert.equal(group.browserReady && group.device, true)
+  assert.equal(group.accounts[0].balance.remaining, 18)
+  assert.doesNotMatch(JSON.stringify(status), /refresh-test|access-test|app-cn|test-code/)
+  assert.equal((await pools.catalog())[0].id, source + '/chat')
+  const target = await pools.resolve(source + '/chat')
+  assert.equal((await target.send('chat', {}, AbortSignal.timeout(5000))).ok, true)
+  assert.equal(renewals, 1)
+  const before = structuredClone(storage.saved)
+  for (bad of ['nonce', 'aud', 'sub', 'iss', 'signature', 'exp']) {
+    const retry = await begin('')
+    assert.equal(params.get('client_id'), 'app-cn')
+    assert.equal(callback(), true)
+    await assert.rejects(manage('poll', retry), { status: bad === 'sub' ? 502 : 401 })
+    assert.deepEqual(storage.saved, before)
+  }
+  const expired = await begin()
+  now += 301000
+  assert.equal(callback(), false)
+  await assert.rejects(manage('poll', expired), { status: 410 })
 })
 
 test('KroWork authorized client, slow_down and domain validation', async () => {

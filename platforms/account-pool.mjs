@@ -118,12 +118,23 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     return fixed ? [fixed] : []
   }
 
+  function savedClient (group) {
+    return records.findLast(a => a.browserClient && inGroup(a, group.source))?.browserClient
+  }
+
+  function kroCallback (region, query) {
+    for (const flow of sessions.values()) {
+      if (flow.id === 'krowork' && flow.region === region && flow.accept?.(query)) return true
+    }
+    return false
+  }
+
   async function status () {
     await ready
     return { locked, persistent: vault.persistent, groups: groups.map(g => {
       const rotating = rotation.includes(g.source)
       const chosen = !rotating && selected(g.source)[0]?.uid
-      return { ...g, ...provider(g).availability(g.id, g.region), rotating,
+      return { ...g, ...provider(g).availability(g.id, g.region, savedClient(g)), rotating,
         accounts: records.filter(a => inGroup(a, g.source)).map(({ uid, name, enabled, expires, refresh }) => {
           const info = cache(uid)
           const { rows, error, balance, balanceError, last, needsLogin, lastError, lastKind } = info
@@ -134,12 +145,14 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     }) }
   }
 
-  async function authorize (input, group) {
+  async function authorize (input, group, port) {
     const { action, session, choice } = input
     const auth = provider(group)
     if (action === 'begin') {
       if (sessions.size >= 4) throw problem(409, '请先完成或取消已有登录。')
-      const flow = await auth.begin(group.id, group.region, input.startUrl)
+      const browser = group.id === 'krowork' && input.method === 'browser'
+        ? { port, client: input.clientId, savedClient: savedClient(group) } : undefined
+      const flow = await auth.begin(group.id, group.region, input.startUrl, browser)
       if (sessions.size >= 4) {
         await flow.cancel?.()
         throw problem(409, '请先完成或取消已有登录。')
@@ -192,13 +205,13 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     } finally { flow.busy = false }
   }
 
-  async function manage (input) {
+  async function manage (input, port = 8780) {
     await ready
     if (locked) throw problem(409, '账号存储不可用，请检查 Windows 用户权限。')
     const group = groups.find(g => g.source === input?.source)
     if (!group) throw problem(400, '未知账号来源。')
     const { action, uid, source } = input
-    if (['begin', 'poll', 'cancel'].includes(action)) return authorize(input, group)
+    if (['begin', 'poll', 'cancel'].includes(action)) return authorize(input, group, port)
     if (action === 'refresh') {
       const targets = records.filter(a => inGroup(a, source) && a.enabled && (!uid || a.uid === uid))
       if (!targets.length) throw problem(404, '没有可刷新账号。')
@@ -320,5 +333,5 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
         }
       } }
   }
-  return { status, manage, catalog, ensure, supports, resolve }
+  return { status, manage, catalog, ensure, supports, resolve, kroCallback }
 }

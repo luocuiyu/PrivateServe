@@ -148,6 +148,21 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   assert.equal((await (await call('/admin/upstreams/test', { model })).json()).protocol, 'responses')
   key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
   const accounts = '/admin/platforms/accounts'
+  const kro = { source: 'krowork-global', method: 'browser', clientId: 'app-global', action: 'begin' }
+  const auth = await (await call(accounts, kro)).json()
+  const login = new URL(auth.url)
+  assert.equal(login.hostname, 'auth.kro.work')
+  const callback = new URL(login.searchParams.get('redirect_uri'))
+  assert.equal(callback.href, 'http://127.0.0.1:' + port + '/oauth/krowork/global/callback')
+  callback.searchParams.set('state', login.searchParams.get('state'))
+  callback.searchParams.set('error', 'access_denied')
+  assert.equal((await fetch(callback, { method: 'POST' })).status, 403)
+  const denied = await fetch(callback, { redirect: 'manual' })
+  assert.equal(denied.status, 303)
+  assert.equal(denied.headers.get('location'), '/oauth/krowork/result')
+  assert.equal(denied.headers.get('referrer-policy'), 'no-referrer')
+  assert.equal((await fetch(callback)).status, 400)
+  assert.equal((await call(accounts, { source: kro.source, action: 'poll', session: auth.session })).status, 401)
   const source = 'minimax-global'
   const started = await (await call(accounts, { action: 'begin', source })).json()
   assert.equal(started.code, 'TEST')

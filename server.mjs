@@ -1978,6 +1978,23 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`)
   const route = url.pathname.replace(/\/+$/, '') || '/'
 
+  const kro = /^\/oauth\/krowork\/(cn|global)\/callback$/.exec(url.pathname)
+  if (kro || route === '/oauth/krowork/result') {
+    const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Content-Type': 'text/plain; charset=utf-8' }
+    if (req.method !== 'GET' || !isLoopback(req) || req.headers.host !== '127.0.0.1:' + CONFIG.port ||
+        !req.url.startsWith('/oauth/krowork/')) {
+      res.writeHead(403, headers).end('仅限本机授权。')
+    } else if (!kro) {
+      res.writeHead(200, headers).end('PrivateServe 已收到 KroWork 授权结果。请返回应用查看登录状态，可以关闭此页。')
+    } else if (connected.accounts.kroCallback(kro[1], url.searchParams)) {
+      res.writeHead(303, { ...headers, Location: '/oauth/krowork/result' }).end()
+    } else {
+      res.writeHead(400, headers).end('本次授权已结束或与当前登录不匹配。请返回 PrivateServe 重新登录。')
+    }
+    return
+  }
+
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
@@ -2050,7 +2067,7 @@ const server = http.createServer((req, res) => {
         if (req.method !== 'POST' || route.endsWith('/balance')) throw Object.assign(new Error('无效操作。'), { status: 405 })
         let input
         try { input = JSON.parse(await readBody(req)) } catch { throw Object.assign(new Error('无效的平台配置。'), { status: 400 }) }
-        return accounts ? connected.accounts.manage(input) : connected.manage(input)
+        return accounts ? connected.accounts.manage(input, CONFIG.port) : connected.manage(input)
       }
       handle().then(result => writeJson(res, 200, result, { 'Cache-Control': 'no-store' }))
         .catch(error => writeJson(res, error.status || 500, { error: error.status ? error.message : '平台配置或加密存储失败。' }))

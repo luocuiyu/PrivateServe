@@ -505,8 +505,13 @@ select:focus, input:focus { border-color: #d780a8; }
 #saved-list > div { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 #saved-list span { margin-right: auto; }
 #account-note { margin: 6px 0 18px; }
-#device-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
-#device-dialog::backdrop { background: #11172466; }
+#device-dialog, #kro-dialog { width: min(430px,94vw); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; color: var(--ink); background: var(--panel); }
+#device-dialog::backdrop, #kro-dialog::backdrop { background: #11172466; }
+#kro-dialog { width: min(500px,94vw); }
+#kro-dialog label { display: block; font-weight: 600; margin: 16px 0 6px; }
+#kro-dialog input { width: 100%; min-width: 0; font-size: 12px; }
+#kro-dialog input:read-only { background: var(--paper); border-color: var(--rule); font-size: 11px; }
+#kro-dialog .hint { margin-top: 7px; line-height: 1.7; }
 #device-verify:not([hidden]), #device-roles:not(:empty) { display: grid; gap: 12px; text-align: center; margin-top: 16px; }
 #device-code { padding: 16px; color: var(--accent-ink); font-size: 24px; font-weight: 700; letter-spacing: .08em; background: var(--paper); border-radius: 10px; user-select: all; overflow-wrap: anywhere; }
 #device-roles button { white-space: normal; overflow-wrap: anywhere; }

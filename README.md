@@ -8,16 +8,24 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 ### 更多账号与模型路由
 
-进入「来源与账号 → 更多账号」，选择平台和地区并点击「登录」。在官方授权页核对设备码，确认后回到 PrivateServe。授权只用于当前平台和地区。Windows 使用当前用户的 DPAPI 加密保存账号记录，其他系统仅在本次运行期间有效。
+进入「来源与账号 → 更多账号」，选择平台和地区，在官方授权页完成登录。使用设备码时请核对页面上的验证码。授权只用于当前平台和地区。Windows 使用当前用户的 DPAPI 加密保存账号记录，其他系统仅在本次运行期间有效。
 
 | 来源 | 授权条件 | 模型 ID 前缀 |
 | --- | --- | --- |
 | 玻尔 Bohrium | Windows x64 版内置官方 CLI 3.1.0，使用[设备码登录](https://bohrium-doc.dp.tech/docs/bohrctl/auth/) | `bohrium-cn/` |
 | MiniMax Code | 国内版和国际版分开登录，采用 [MCode 公共设备授权流程](https://github.com/MiniMax-AI/minimax-code/tree/main/packages/oauth-core) | `minimax-cn/`、`minimax-global/` |
-| KroWork | 需有获准使用设备授权的公开客户端。启动网关前按地区设置应用 ID 环境变量 `PRIVATESERVE_KROWORK_CN_CLIENT_ID` 或 `PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID` | `krowork-cn/`、`krowork-global/` |
+| KroWork | 国内版、国际版分别支持浏览器授权和设备码登录，需有对应地区及授权方式的公开客户端 ID | `krowork-cn/`、`krowork-global/` |
 | 华为 CodeArts | 华北北京四的 [IAM 身份中心](https://support.huaweicloud.com/api-identitycenter/StartDeviceAuthorization.html) 用户门户。选择具有 CodeArts 权限的委托，临时授权到期后重新登录 | `codearts-cn/` |
 
 在账号旁直接查看和刷新积分。在「⋯」中指定、重命名、停用或移除账号。指定模式仅使用选中的账号，开启轮换后按模型和协议选择账号。限流或权限不足时不会换号重试。重新登录同一身份会更新授权并保留备注名。移除只清除本机记录。
+
+**KroWork 浏览器登录**
+
+1. 在相应地区选择「配置浏览器登录」，复制本机回调地址。默认使用 `http://127.0.0.1:8780/oauth/krowork/cn/callback`（国内版）或 `http://127.0.0.1:8780/oauth/krowork/global/callback`（国际版）。自定义端口时以界面显示的地址为准。
+2. 使用获准的公开客户端，登记完全一致的回调地址，启用授权码流程、PKCE S256、RS256 身份令牌和 `openid profile` 权限。没有此类客户端时，请向 [KroWork 支持](https://krowork.com/docs/support) 确认申请方式和模型访问权限。PrivateServe 未内置第三方应用 ID。
+3. 输入该地区的 Client ID，点击「继续授权」，只在 KroWork 官方页面登录。保持 PrivateServe 的授权窗口打开，五分钟内完成确认。授权结果会返回本机，获取到可用模型后保存账号并查询积分。应用 ID 随账号保存，后续可以直接选择浏览器登录。能否续期取决于上游签发的刷新令牌。
+
+也可在启动网关前设置 `PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID` 或 `PRIVATESERVE_KROWORK_GLOBAL_BROWSER_CLIENT_ID` 作为对应地区浏览器登录的默认应用 ID。原有的 `PRIVATESERVE_KROWORK_CN_CLIENT_ID` 和 `PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID` 仍用于设备码登录。两种登录方式可以同时配置。
 
 **玻尔使用说明**
 

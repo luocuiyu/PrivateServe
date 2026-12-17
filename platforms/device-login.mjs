@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { problem } from './adapters.mjs'
+import { beginKroBrowser, validClient, verifyKroIdentity } from './krowork-login.mjs'
 
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code'
 const portal = 'https://portal-identitycenter.myhuaweicloud.com/v1/'
@@ -28,9 +29,12 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
     }
     if (id === 'krowork') {
       const domain = global ? 'kro.work' : 'krowork.com'
-      const base = 'https://auth.' + domain + '/realms/krow/protocol/openid-connect/'
-      const client = env[global ? 'PRIVATESERVE_KROWORK_GLOBAL_CLIENT_ID' : 'PRIVATESERVE_KROWORK_CN_CLIENT_ID']
-      return { start: base + 'auth/device', token: base + 'token', profile: base + 'userinfo',
+      const issuer = 'https://auth.' + domain + '/realms/krow'
+      const base = issuer + '/protocol/openid-connect/'
+      const prefix = global ? 'PRIVATESERVE_KROWORK_GLOBAL_' : 'PRIVATESERVE_KROWORK_CN_'
+      const client = env[prefix + 'CLIENT_ID']
+      return { base, issuer, browserClient: env[prefix + 'BROWSER_CLIENT_ID'],
+        start: base + 'auth/device', token: base + 'token', profile: base + 'userinfo',
         client, scope: 'openid profile', domains: [domain] }
     }
     if (id === 'codearts' && !global) {
@@ -40,11 +44,18 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
     }
   }
 
-  function availability (id, region) {
+  function availability (id, region, savedClient) {
     const p = provider(id, region)
     if (!p) return { reason: '暂未接入独立账号授权' }
     if (p.register) return { method: '华为云 IAM 身份中心', portal: true }
-    return valid(p.client) ? { method: '设备码登录' } : { reason: '需配置支持设备授权的 KroWork 应用 ID' }
+    if (id === 'krowork') {
+      const device = valid(p.client)
+      const browserReady = validClient(p.browserClient || savedClient)
+      return { browser: true, browserReady, device,
+        method: browserReady ? '浏览器授权' : device ? '设备码登录' : undefined,
+        reason: browserReady || device ? undefined : '浏览器登录需先配置获准的应用 ID' }
+    }
+    return { method: '设备码登录' }
   }
 
   async function call (url, fields, json = false, headers = {}, polling = false) {
@@ -60,14 +71,19 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
     const code = data.error || data.status || data.error_code
     if (polling && ['authorization_pending', 'pending', 'slow_down'].includes(code)) return { pending: true, slow: code === 'slow_down' }
     if (['expired', 'expired_token'].includes(code)) throw expired()
+    if (['invalid_client', 'unauthorized_client'].includes(code)) throw problem(403, '应用未获准使用当前登录方式，请检查应用 ID、地区及授权配置。')
     if (['denied', 'access_denied', 'invalid_grant'].includes(code)) throw problem(401, '授权被拒绝或已失效，请重新登录。')
     if (!res.ok || data.error || data.error_code) throw problem([401, 403].includes(res.status) ? res.status : 502,
       '平台未接受授权请求，请核对地区、授权方式和应用权限。')
     return data
   }
 
-  async function begin (id, region, startUrl) {
+  async function begin (id, region, startUrl, browser) {
     const p = provider(id, region)
+    if (id === 'krowork' && browser) {
+      return beginKroBrowser(p, region, browser.client || p.browserClient || browser.savedClient, browser.port, now)
+    }
+    if (id === 'krowork' && !valid(p.client)) throw problem(400, '需配置支持设备授权的 KroWork 应用 ID。')
     const { reason } = availability(id, region)
     if (reason) throw problem(400, reason)
     const client = { client_id: p.client }
@@ -132,12 +148,12 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
     return choices
   }
 
-  async function exchange (id, region, data, old) {
+  async function exchange (id, region, data, old, browserClient = old?.browserClient, nonce) {
     if (!valid(data.access_token) || String(data.token_type).toLowerCase() !== 'bearer' ||
       !(data.expires_in > 0 && data.expires_in < 31536000)) throw invalid()
     const refresh = data.refresh_token || old?.refresh
     if (refresh && !valid(refresh)) throw invalid()
-    const expires = now() + Number(data.expires_in) * 1000
+    let expires = now() + Number(data.expires_in) * 1000
     const config = { id, region, mode: 'direct', key: data.access_token }
     let info, subject
     if (id === 'minimax') {
@@ -148,18 +164,29 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
     } else {
       const p = provider(id, region)
       if (!valid(data.id_token)) throw invalid()
+      const claims = browserClient && await verifyKroIdentity(call, p, data.id_token, browserClient, nonce, now)
       info = await call(p.profile, null, false, { Authorization: 'Bearer ' + config.key })
       subject = info.sub
+      if (claims) {
+        if (claims.sub !== subject) throw invalid()
+        expires = Math.min(expires, claims.exp * 1000)
+      }
       Object.assign(config, { key: data.id_token, userId: subject, deviceId: old?.config.deviceId || randomUUID() })
     }
     if (!valid(String(subject ?? '')) || (old && old.subject !== String(subject))) throw invalid()
     return { config, subject: String(subject), name: String(info.user_name || info.name || info.preferred_username || subject).slice(0, 50),
-      refresh, expires }
+      refresh, expires, browserClient }
   }
 
   async function poll (flow, choice) {
     if (now() >= flow.expires) throw expired()
     const { id, region } = flow
+    if (flow.prompt.browser) {
+      if (flow.denied) throw problem(401, 'KroWork 授权未完成，请检查应用权限或重新登录。')
+      if (!flow.fields) return { pending: true, interval: flow.prompt.interval }
+      const data = await call(provider(id, region).token, flow.fields)
+      return { grant: await exchange(id, region, data, null, flow.client, flow.nonce) }
+    }
     if (!flow.choices) {
       if (now() < flow.next) return { pending: true, interval: flow.next - now() }
       const p = provider(id, region)
@@ -189,8 +216,9 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
   async function renew (account) {
     const { id, region } = account.config
     const p = provider(id, region)
-    if (!account.refresh || !p?.client) throw problem(401, '此账号需要重新登录。')
-    const fields = { grant_type: 'refresh_token', client_id: p.client, refresh_token: account.refresh, scope: p.scope }
+    const client = account.browserClient || p?.client
+    if (!account.refresh || !client) throw problem(401, '此账号需要重新登录。')
+    const fields = { grant_type: 'refresh_token', client_id: client, refresh_token: account.refresh, scope: p.scope }
     if (p.audience) fields.audience = p.audience
     return exchange(id, region, await call(p.token, fields), account)
   }
