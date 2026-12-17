@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { createPlatforms } from './platforms/index.mjs'
 import { createAccountPools } from './platforms/account-pool.mjs'
 import { deviceLogin } from './platforms/device-login.mjs'
+import { kroRegistration } from './platforms/krowork-login.mjs'
 
 const vault = () => ({
   async load () { return this.saved },
@@ -142,6 +143,70 @@ test('account errors use current balances only, respect rotation and retain the 
   }
 })
 
+test('KroWork one-click login uses the regional release client without automatic registration', async () => {
+  const offline = () => assert.fail('no registration request expected')
+  const login = deviceLogin(offline, { PRIVATESERVE_KROWORK_GLOBAL_BROWSER_CLIENT_ID: 'override' },
+    Date.now, { cn: 'release-cn', global: 'release-global' })
+  const pools = createAccountPools('', offline, vault(), login)
+  const status = await pools.status()
+  assert.doesNotMatch(JSON.stringify(status), /release-cn|override/)
+  for (const [region, client] of [['cn', 'release-cn'], ['global', 'override']]) {
+    const source = 'krowork-' + region
+    assert.equal(status.groups.find(g => g.source === source).browserReady, true)
+    const start = await pools.manage({ source, action: 'begin', method: 'browser' })
+    assert.equal(new URL(start.url).searchParams.get('client_id'), client)
+    await pools.manage({ source, action: 'cancel', session: start.session })
+  }
+})
+
+test('KroWork registers once per region on login, persists only public metadata and fails closed', async () => {
+  const store = { cn: vault(), global: vault() }
+  let mode = 'ok', posts = 0, gets = 0
+  const request = async (url, options) => {
+    const issuer = new URL(url).origin + '/realms/krow'
+    const endpoint = issuer + '/clients-registrations/openid-connect'
+    assert.equal(options.redirect, 'error')
+    if (url.endsWith('/.well-known/openid-configuration')) {
+      gets++
+      return Response.json({ issuer, registration_endpoint: mode === 'redirect' ? 'https://other.invalid' : endpoint })
+    }
+    posts++
+    assert.equal(url, endpoint)
+    assert.equal(options.method, 'POST')
+    const body = JSON.parse(options.body)
+    const region = issuer.includes('kro.work') ? 'global' : 'cn'
+    assert.equal(body.client_name, 'PrivateServe')
+    assert.equal(body.token_endpoint_auth_method, 'none')
+    assert.deepEqual(body.redirect_uris, ['http://127.0.0.1:9821/oauth/krowork/' + region + '/callback'])
+    if (mode === 'reject') return new Response('private upstream reason', { status: 403 })
+    if (mode === 'wrong') body.redirect_uris = ['https://other.invalid']
+    return Response.json({ ...body, client_id: 'local-' + region, registration_access_token: 'secret' }, { status: 201 })
+  }
+  const login = deviceLogin(request, {}, Date.now, {})
+  const registrar = () => kroRegistration(request, region => store[region])
+  let register = registrar()
+  const start = region => login.begin('krowork', region, '', { register, port: 9821 })
+  assert.equal(login.availability('krowork', 'cn').browserReady, false)
+  assert.equal(gets, 0)
+  const [first, second] = await Promise.all([start('cn'), start('cn')])
+  assert.notEqual(first.prompt.url, second.prompt.url)
+  assert.equal(new URL(first.prompt.url).searchParams.get('client_id'), 'local-cn')
+  assert.doesNotMatch(JSON.stringify([first.prompt, store.cn.saved]), /secret|registration_access_token/)
+  register = registrar()
+  await start('cn')
+  assert.equal(posts, 1)
+  mode = 'redirect'
+  await assert.rejects(start('global'), { status: 403 })
+  assert.equal(posts, 1)
+  mode = 'reject'
+  await assert.rejects(start('global'), error => error.status === 403 && !error.message.includes('private'))
+  mode = 'wrong'
+  await assert.rejects(start('global'), { status: 403 })
+  assert.equal(store.global.saved, undefined)
+  mode = 'ok'
+  assert.equal(new URL((await start('global')).prompt.url).searchParams.get('client_id'), 'local-global')
+})
+
 test('KroWork browser login isolates callbacks, verifies identity, routes models and renews with the same client', async () => {
   const source = 'krowork-cn', issuer = 'https://auth.krowork.com/realms/krow'
   const storage = vault()
@@ -178,7 +243,7 @@ test('KroWork browser login isolates callbacks, verifies identity, routes models
     }
     throw Error('unexpected request')
   }
-  const login = deviceLogin(request, { PRIVATESERVE_KROWORK_CN_CLIENT_ID: 'device-only' }, () => now)
+  const login = deviceLogin(request, { PRIVATESERVE_KROWORK_CN_CLIENT_ID: 'device-only' }, () => now, {})
   const pools = createAccountPools('', request, storage, login)
   const manage = (action, extra) => pools.manage({ source, action, ...extra }, 9821)
   const begin = async (clientId = 'app-cn') => {

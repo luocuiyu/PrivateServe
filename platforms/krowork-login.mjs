@@ -5,10 +5,88 @@ const random = () => randomBytes(32).toString('base64url')
 const invalid = () => problem(401, 'KroWork 登录身份校验失败，请核对地区与应用 ID 后重新登录。')
 export const validClient = value => typeof value === 'string' && /^[a-zA-Z0-9._~-]{1,255}$/.test(value)
 
+function callbackUrl (port, region) {
+  return 'http://127.0.0.1:' + port + '/oauth/krowork/' + region + '/callback'
+}
+
+// Dynamic registration is only attempted on an explicit login, never during discovery of accounts.
+export function kroRegistration (request, getVault) {
+  const pending = new Map()
+  const cached = new Map()
+  const unavailable = () => problem(403, 'KroWork 未允许本机自动注册。请联系 PrivateServe 发布者配置此地区的登录授权。')
+  const unsaved = new Set()
+
+  async function persist (region, vault, entry) {
+    try {
+      await vault.save(entry)
+      unsaved.delete(region)
+    } catch {
+      unsaved.add(region)
+      throw problem(500, 'KroWork 登录配置未能保存，请检查当前用户权限。')
+    }
+  }
+
+  async function loadOrRegister (provider, region, redirect) {
+    const vault = getVault(region)
+    let saved = cached.get(region)
+    if (!saved) {
+      try { saved = await vault.load() } catch { throw problem(500, '无法读取本机 KroWork 登录配置，请检查当前用户权限。') }
+    }
+    if (saved) {
+      if (saved.redirect !== redirect || saved.issuer !== provider.issuer || !validClient(saved.client)) {
+        throw problem(409, '本机 KroWork 注册信息与当前回调地址不匹配，请检查网关端口。')
+      }
+      cached.set(region, saved)
+      if (unsaved.has(region)) await persist(region, vault, saved)
+      return saved.client
+    }
+    const endpoint = provider.issuer + '/clients-registrations/openid-connect'
+    const options = () => ({ redirect: 'error', signal: AbortSignal.timeout(15000) })
+    let data
+    try {
+      const discovery = await request(provider.issuer + '/.well-known/openid-configuration', options())
+      if (!discovery.ok) throw Error()
+      const metadata = await discovery.json()
+      if (metadata.issuer !== provider.issuer || metadata.registration_endpoint !== endpoint) throw unavailable()
+      const response = await request(endpoint, {
+        ...options(), method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'PrivateServe', application_type: 'native', redirect_uris: [redirect],
+          token_endpoint_auth_method: 'none', response_types: ['code'],
+          grant_types: ['authorization_code', 'refresh_token'], scope: provider.scope
+        })
+      })
+      if (response.status === 429) throw problem(429, 'KroWork 注册请求过于频繁，请稍后再试。')
+      if (response.status === 400) throw problem(400, 'KroWork 未接受注册参数，请向 PrivateServe 发布者反馈地区和回调地址。')
+      if ([401, 403, 404, 405].includes(response.status)) throw unavailable()
+      if (!response.ok) throw Error()
+      data = await response.json()
+    } catch (error) {
+      if (error.status) throw error
+      throw problem(502, '未能确认 KroWork 注册结果，请检查网络与授权服务。')
+    }
+    if (!validClient(data?.client_id) || data.client_secret || data.token_endpoint_auth_method !== 'none' ||
+        !Array.isArray(data.redirect_uris) || !data.redirect_uris.includes(redirect)) throw unavailable()
+    // No registration credentials or response body are forwarded to the UI.
+    const entry = { client: data.client_id, issuer: provider.issuer, redirect }
+    cached.set(region, entry)
+    await persist(region, vault, entry)
+    return entry.client
+  }
+
+  return (provider, region, port) => {
+    const redirect = callbackUrl(port, region)
+    if (!pending.has(redirect)) {
+      pending.set(redirect, loadOrRegister(provider, region, redirect).finally(() => pending.delete(redirect)))
+    }
+    return pending.get(redirect)
+  }
+}
+
 // The port belongs to our listening server. Never use a redirect supplied by the UI.
 export function beginKroBrowser (provider, region, client, port, now) {
   if (!validClient(client)) throw problem(400, '请输入该地区获准使用浏览器授权的 KroWork 应用 ID。')
-  const redirect = 'http://127.0.0.1:' + port + '/oauth/krowork/' + region + '/callback'
+  const redirect = callbackUrl(port, region)
   const state = random(), nonce = random(), verifier = random()
   const expires = now() + 300000
   const params = new URLSearchParams({

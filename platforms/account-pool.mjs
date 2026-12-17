@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import path from 'node:path'
 import { createVault } from '../quwork-adapter/vault.mjs'
 import { deviceLogin } from './device-login.mjs'
+import { kroRegistration } from './krowork-login.mjs'
 import { createBohr } from './bohrium.mjs'
 import { adapter, platforms, problem, validateConfig } from './adapters.mjs'
 
@@ -33,6 +34,7 @@ export const isAccountModel = model => typeof model === 'string' && model.includ
 
 export function createAccountPools (dir, request = fetch, vault = createVault(path.join(dir, 'accounts')), login = deviceLogin(request), bohr = createBohr(dir)) {
   const provider = group => group.id === 'bohrium' ? bohr : login
+  const register = kroRegistration(request, region => createVault(path.join(dir, 'krowork-client-' + region)))
   const adapterFor = config => config.mode === 'cli' ? bohr.client(config) : adapter(config, request)
   let records = [], rotation = [], locked = false
   const runtime = new Map(), sessions = new Map(), cursors = new Map()
@@ -151,7 +153,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     if (action === 'begin') {
       if (sessions.size >= 4) throw problem(409, '请先完成或取消已有登录。')
       const browser = group.id === 'krowork' && input.method === 'browser'
-        ? { port, client: input.clientId, savedClient: savedClient(group) } : undefined
+        ? { port, client: input.clientId, savedClient: savedClient(group), register } : undefined
       const flow = await auth.begin(group.id, group.region, input.startUrl, browser)
       if (sessions.size >= 4) {
         await flow.cancel?.()

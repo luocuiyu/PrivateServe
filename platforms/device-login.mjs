@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { problem } from './adapters.mjs'
 import { beginKroBrowser, validClient, verifyKroIdentity } from './krowork-login.mjs'
 
+const bundledClients = createRequire(import.meta.url)('./krowork-clients.json')
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code'
 const portal = 'https://portal-identitycenter.myhuaweicloud.com/v1/'
 const invalid = () => problem(502, '平台未返回完整的授权信息，请重新登录。')
@@ -17,7 +19,7 @@ function loginUrl (value, domains) {
 
 // Only the login page and the short confirmation code go to the UI.
 // Keep the device grant, PKCE verifier and resulting credentials in the gateway.
-export function deviceLogin (request = fetch, env = process.env, now = Date.now) {
+export function deviceLogin (request = fetch, env = process.env, now = Date.now, clients = bundledClients) {
   function provider (id, region) {
     const global = region === 'global'
     if (id === 'minimax') {
@@ -33,7 +35,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
       const base = issuer + '/protocol/openid-connect/'
       const prefix = global ? 'PRIVATESERVE_KROWORK_GLOBAL_' : 'PRIVATESERVE_KROWORK_CN_'
       const client = env[prefix + 'CLIENT_ID']
-      return { base, issuer, browserClient: env[prefix + 'BROWSER_CLIENT_ID'],
+      return { base, issuer, browserClient: env[prefix + 'BROWSER_CLIENT_ID'] || clients[region],
         start: base + 'auth/device', token: base + 'token', profile: base + 'userinfo',
         client, scope: 'openid profile', domains: [domain] }
     }
@@ -52,8 +54,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
       const device = valid(p.client)
       const browserReady = validClient(p.browserClient || savedClient)
       return { browser: true, browserReady, device,
-        method: browserReady ? '浏览器授权' : device ? '设备码登录' : undefined,
-        reason: browserReady || device ? undefined : '浏览器登录需先配置获准的应用 ID' }
+        method: browserReady ? '浏览器授权' : '浏览器授权 · 首次登录将尝试向 KroWork 注册本机客户端' }
     }
     return { method: '设备码登录' }
   }
@@ -81,7 +82,9 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now)
   async function begin (id, region, startUrl, browser) {
     const p = provider(id, region)
     if (id === 'krowork' && browser) {
-      return beginKroBrowser(p, region, browser.client || p.browserClient || browser.savedClient, browser.port, now)
+      const client = browser.client || p.browserClient || browser.savedClient ||
+        await browser.register?.(p, region, browser.port)
+      return beginKroBrowser(p, region, client, browser.port, now)
     }
     if (id === 'krowork' && !valid(p.client)) throw problem(400, '需配置支持设备授权的 KroWork 应用 ID。')
     const { reason } = availability(id, region)

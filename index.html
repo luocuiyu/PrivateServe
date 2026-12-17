@@ -383,7 +383,7 @@
 <dialog id="kro-dialog" aria-labelledby="kro-heading">
   <form method="dialog">
     <h2 id="kro-heading">配置 KroWork 浏览器登录</h2>
-    <p class="hint">请使用支持授权码和 PKCE（S256）的公开客户端，并在 KroWork 登记下方回调地址。没有应用 ID？<a href="https://krowork.com/docs/support" target="_blank" rel="noopener noreferrer">联系 KroWork 支持 ↗</a></p>
+    <p class="hint">普通用户可直接点击“登录”。以下设置供已获 KroWork 授权的应用维护者使用，需登记本机回调地址并启用 PKCE（S256）。<a href="https://krowork.com/docs/support" target="_blank" rel="noopener noreferrer">联系 KroWork 支持 ↗</a></p>
     <label for="kro-redirect">本机回调地址</label>
     <div class="row"><input id="kro-redirect" readonly><button class="button" type="button" id="kro-copy">复制</button></div>
     <label for="kro-client">应用 ID（Client ID）</label>
@@ -1209,9 +1209,9 @@
         return '<section class="direct-group" data-source="'+g.source+'"><header><div><h3>'+escapeHtml(g.name)+'</h3><small>'+
           escapeHtml(g.method||g.reason)+(enabled.length?' · '+enabled.length+' 个已启用':'')+'</small></div><div class="source-actions">'+
           (enabled.length>1&&!g.rotating?button('rotate','开启轮换'):'')+(enabled.length?button('models','查看模型')+button('refresh','刷新全部'):'')+
-          (g.browser?button('kro-config',g.browserReady?'使用其他应用 ID':'配置浏览器登录',g.method?'btn':'button primary'):'')+
-          (g.device?button('device','设备码登录',g.browserReady?'btn':'button primary'):'')+
-          (g.method&&(!g.browser||g.browserReady)?button('begin',g.accounts.length?'添加账号':g.browser?'浏览器登录':'登录','button '+(g.accounts.length?'':'primary')):'')+
+          (g.browser?button('kro-config','高级设置'):'')+
+          (g.device?button('device','设备码登录'):'')+
+          (g.method?button('begin',g.accounts.length?'添加账号':'登录','button '+(g.accounts.length?'':'primary')):'')+
           '</div></header>'+(rows?'<div class="source-accounts"><div class="account-columns" aria-hidden="true"><span>账号</span><span>'+(bohr?'光子余额':'剩余积分')+'</span><span>状态</span><span>操作</span></div>'+rows+'</div>':'')+'</section>'
       }).join('')
       const reasons=new Map()
@@ -1238,6 +1238,7 @@
     function stopLogin(){
       const flow=loginFlow
       loginFlow=null
+      flow?.waitingTab?.close()
       clearTimeout(flow?.timer)
       if(flow?.session)accountRequest({...flow.request,action:'cancel',session:flow.session}).catch(()=>{})
       $('device-link').removeAttribute('href')
@@ -1297,16 +1298,24 @@
       dialog.showModal()
       $('kro-client').focus()
     }
-    async function beginLogin(group,browser=group.browserReady,clientId){
+    async function beginLogin(group,browser=group.browser,clientId){
       const startUrl=group.portal?await editValue('华为云 IAM 身份中心用户门户地址'):''
       if(group.portal&&!startUrl)return
       const flow=loginFlow={request:{source:group.source}}
       $('device-heading').textContent='登录 '+group.name
       $('device-roles').replaceChildren()
-      $('device-status').textContent=browser?'正在准备浏览器授权…':'正在获取设备码…'
+      $('device-status').textContent=browser?
+        (clientId||group.browserReady?'正在准备浏览器授权…':'正在向 KroWork 确认本机登录资格…'):'正在获取设备码…'
       $('device-verify').hidden=true
       loginDialog.showModal()
       try{
+        if(browser&&!window.desktop){
+          flow.waitingTab=window.open('about:blank','_blank')
+          if(flow.waitingTab){
+            flow.waitingTab.opener=null
+            flow.waitingTab.document.body.textContent='正在打开 KroWork 授权页…'
+          }
+        }
         const data=await accountRequest({...flow.request,action:'begin',startUrl,method:browser?'browser':undefined,clientId})
         if(loginFlow!==flow){await accountRequest({...flow.request,action:'cancel',session:data.session});return}
         flow.session=data.session
@@ -1322,7 +1331,14 @@
         $('device-verify').hidden=false
         flow.timer=setTimeout(()=>pollLogin(flow),data.interval)
         if(data.browser&&window.desktop)$('device-link').click()
-      }catch(error){if(loginFlow===flow)$('device-status').textContent=error.message}
+        else if(data.browser&&flow.waitingTab&&!flow.waitingTab.closed){
+          flow.waitingTab.location.replace(data.url)
+          flow.waitingTab=null
+        }
+      }catch(error){
+        flow.waitingTab?.close()
+        if(loginFlow===flow)$('device-status').textContent=error.message
+      }
     }
     $('account-groups').onclick=async event=>{
       const button=event.target.closest('[data-task]')
