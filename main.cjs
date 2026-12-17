@@ -13,20 +13,37 @@ let ownsServer = false
 let tray
 let isQuitting = false
 let exitPending = false
-let closeAction = 'exit'
+let closeAction = 'tray'
 let trayHintShown = false
+const loginFlag = '--start-in-tray'
 const closeActionFile = path.join(app.getPath('userData'), 'window-close.json')
 
 function loadCloseAction() {
   try {
     const saved = JSON.parse(fs.readFileSync(closeActionFile, 'utf8'))
-    if (saved.action === 'tray') closeAction = 'tray'
-  } catch { /* First launch or unreadable preferences use the exit default. */ }
+    if (['exit', 'tray'].includes(saved.action)) closeAction = saved.action
+  } catch { /* Keep the tray default on first launch or unreadable preferences. */ }
 }
 
-ipcMain.handle('window:close-action', (event, action) => {
+function requireConsole(event) {
   if (!window || event.senderFrame !== window.webContents.mainFrame ||
       new URL(event.senderFrame.url).origin !== new URL(url).origin) throw Error('仅限本机控制台')
+}
+
+ipcMain.handle('window:auto-start', (event, enabled) => {
+  requireConsole(event)
+  if (process.platform !== 'win32' || !app.isPackaged) return null
+  const options = { path: process.execPath, args: [loginFlag] }
+  if (enabled !== undefined) {
+    if (typeof enabled !== 'boolean') throw Error('不支持的启动设置')
+    app.setLoginItemSettings({ ...options, openAtLogin: enabled, enabled })
+  }
+  const state = app.getLoginItemSettings(options)
+  return state.openAtLogin && state.executableWillLaunchAtLogin
+})
+
+ipcMain.handle('window:close-action', (event, action) => {
+  requireConsole(event)
   if (action === undefined) return closeAction
   if (!['exit','tray'].includes(action)) throw Error('不支持的关闭方式')
   const temp = closeActionFile + '.tmp'
@@ -98,8 +115,8 @@ ipcMain.handle('quwork:login', event => {
   return require('./quwork-login.cjs').login(window, serverProcess)
 })
 
-function createWindow() {
-  window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', autoHideMenuBar: true, icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
+function createWindow(startHidden = false) {
+  window = new BrowserWindow({ show: !startHidden, width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', autoHideMenuBar: true, icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
   window.setMenu(null)
   window.webContents.on('did-start-loading', () => manager.hide())
   window.webContents.on('render-process-gone', () => manager.hide())
@@ -177,9 +194,14 @@ ipcMain.handle('app:version', () => app.getVersion())
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', showWindow)
+  let startHidden = process.argv.includes(loginFlag)
+  app.on('second-instance', (_event, argv) => {
+    if (argv.includes(loginFlag)) return
+    startHidden = false
+    if (tray) showWindow()
+  })
   app.whenReady().then(async () => {
-    try { loadCloseAction(); await startServer(); createTray(); createWindow() }
+    try { loadCloseAction(); await startServer(); createTray(); createWindow(startHidden) }
     catch (error) { require('electron').dialog.showErrorBox('启动失败', error.message); app.quit() }
   })
   app.on('activate', showWindow)

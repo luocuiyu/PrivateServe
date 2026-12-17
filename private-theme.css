@@ -418,16 +418,54 @@ select:focus, input:focus { border-color: #d780a8; }
 .update-prompt-label { color: #a94d77; }
 
 /* Local display preferences */
-.settings-panel { max-width: 760px; padding: 24px; }
-.settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin-top: 18px; }
-.settings-fields label { display: grid; gap: 8px; color: var(--ink-2); font-weight: 600; }
-.settings-fields select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 9px; background: #fff; }
-.settings-preview { display: grid; gap: 6px; margin: 18px 0 16px; padding: 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
-.settings-preview > span { color: var(--accent); font-size: 11px; font-weight: 700; }
-.settings-preview strong { font-size: 22px; }
-.settings-preview p { margin: 0; color: var(--ink-2); }
-.settings-actions { display: flex; align-items: center; gap: 15px; }
-.settings-actions span { color: var(--ink-3); font-size: 11px; }
+.view.settings-view { max-width: 920px; }
+.settings-view .settings-panel { padding: 17px 21px; }
+.settings-panel + .settings-panel { margin-top: 14px; }
+.settings-panel h2, .settings-panel .button, .setting-choices span { display: inline-flex; align-items: center; gap: 7px; }
+.settings-panel svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.settings-panel h2 { margin: 0; gap: 9px; }
+.settings-panel h2 svg { color: var(--accent); width: 19px; height: 19px; }
+.settings-panel .button:disabled { opacity: 1; background: var(--paper); border-color: var(--rule); color: var(--ink-3); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; }
+.setting-row + .setting-row { border-top: 1px solid var(--rule); margin-top: 14px; }
+.setting-row strong, .setting-row label[for], .settings-fields > label, .settings-fields strong { font-size: 13px; font-weight: 600; }
+.settings-panel p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
+.settings-panel .setting-error:not(:empty) { margin-top: 7px; color: var(--bad); }
+.settings-panel .setting-error:empty { display: none; }
+.setting-choices { display: flex; flex: none; min-width: 0; gap: 3px; margin: 0; padding: 3px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+.setting-choices label { position: relative; display: flex; flex: 1 0 auto; }
+.setting-choices input[type="radio"] { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.setting-choices span { justify-content: center; width: 100%; min-height: 30px; padding: 0 11px; border-radius: 7px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.setting-choices label:hover span { color: var(--accent-ink); background: var(--accent-soft); }
+.setting-choices input:checked + span { background: var(--accent); color: white; }
+.setting-choices input:focus-visible + span { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.setting-choices:disabled { opacity: .65; pointer-events: none; }
+.startup-switch { display: flex; flex: none; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-3); cursor: pointer; }
+.startup-switch input { appearance: none; margin: 0; width: 40px; height: 23px; padding: 3px; border: 0; border-radius: 16px; background: #9296a3; cursor: pointer; }
+.startup-switch input::after { content: ""; display: block; width: 17px; height: 17px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #14112333; }
+.startup-switch:has(:checked) { color: var(--accent-ink); }
+.startup-switch input:checked { background: var(--accent); }
+.startup-switch input:checked::after { transform: translateX(17px); }
+.startup-switch input:disabled { opacity: .55; cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+  .startup-switch input::after { transition: transform .16s ease; }
+}
+.settings-fields { display: grid; grid-template-columns: 2fr 3fr; gap: 18px; }
+.settings-fields > * { display: grid; gap: 7px; min-width: 0; }
+.settings-fields > label { position: relative; }
+.settings-fields > label::after { content: ""; position: absolute; bottom: 17px; right: 15px; width: 6px; height: 6px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.settings-fields select { appearance: none; width: 100%; min-height: 38px; padding: 0 32px 0 11px; border: 1px solid var(--rule-strong); background: white; font-size: 12px; font-weight: 400; cursor: pointer; }
+.settings-fields select:hover { border-color: var(--accent); }
+.settings-fields .setting-choices span { padding: 0 4px; font-variant-numeric: tabular-nums; }
+.settings-preview { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 12px 16px; background: var(--paper); border-radius: 9px; }
+.settings-preview > span { font-size: 28px; font-weight: 600; color: var(--accent); }
+.settings-preview code { color: var(--ink-2); }
+@container workspace (max-width: 550px) {
+  .settings-view .settings-panel { padding: 14px; }
+  .setting-row:first-of-type { flex-direction: column; align-items: stretch; }
+  .setting-choices span { padding: 0 6px; }
+  .startup-switch { gap: 6px; }
+}
 
 /* Account sources */
 .source-accounts { margin-top: 14px; }
@@ -545,10 +583,6 @@ a.dashboard-stat small { color: var(--accent-ink); }
 #edit-dialog::backdrop { background: #11172466; }
 #edit-dialog :is(input,textarea) { width: 100%; margin: 16px 0; padding: 10px; font: inherit; border: 1px solid var(--rule-strong); border-radius: 8px; resize: vertical; }
 
-.close-panel { margin-bottom: 14px; }
-.close-panel label { display: inline-block; margin-right: 20px; color: var(--ink-2); font-weight: 600; }
-.close-panel select { width: min(220px,100%); min-height: 39px; padding: 0 12px; font-size: 12px; background: white; border-color: var(--rule); }
-.close-panel .hint { margin: 12px 0 0; color: var(--ink-2); }
 #close-feedback { font-size: 11px; }
 
 /* CC Switch */

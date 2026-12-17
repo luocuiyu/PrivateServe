@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('desktop', {
   ccLayout: bounds => ipcRenderer.invoke('cc-switch:layout', bounds),
   onCCStatus: callback => ipcRenderer.on('cc-switch:status', (_event, value) => callback(value)),
   closeAction: action => ipcRenderer.invoke('window:close-action', action),
+  autoStart: enabled => ipcRenderer.invoke('window:auto-start', enabled),
   ccInfo: () => ipcRenderer.invoke('cc-switch:info'),
   ccOpen: selection => ipcRenderer.invoke('cc-switch:open', selection),
   version: () => ipcRenderer.invoke('app:version'),

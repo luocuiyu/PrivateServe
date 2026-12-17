@@ -128,7 +128,12 @@ KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流
 
 安装版：从 [GitHub Releases](https://github.com/luocuiyu/PrivateServe/releases) 下载并运行安装包，之后从开始菜单打开。PrivateServe 启动后会自动在后台加载内嵌 CC Switch，主页可以直接使用。退出程序或重启安装更新时，先通知 CC Switch 清理路由，再关闭由 PrivateServe 启动的本机网关。独立运行的网关由原启动方管理。
 
-在 **界面设置 → 窗口行为 → 点击右上角 × 时** 选择“退出程序”（默认）或“最小化到托盘”。选择托盘后，网关和 CC Switch 都会留在后台。双击托盘图标可恢复窗口，右键菜单可以完全退出。这个选择重启后仍然有效。
+在 **界面设置 → 窗口与启动** 中可以调整两项行为。
+
+- **点击右上角 × 时** 默认最小化到托盘，网关和 CC Switch 继续运行。双击托盘图标恢复窗口，右键菜单可以完全退出。也可以选择“退出程序”。升级会保留你之前保存的选择。
+- **开机自动启动** 默认关闭。在 Windows 安装版中开启后，下次登录 Windows 时 PrivateServe 会启动到托盘。手动打开应用仍会显示主窗口。
+
+**恢复默认显示** 仅重置字体和缩放为系统默认字体和 120%，保留窗口与启动设置。
 
 源码运行：需要 Node.js 20 或更新版本，执行 `npm install` 和 `npm start`。双击 `start.cmd` 可单独启动网页版后台。
 
