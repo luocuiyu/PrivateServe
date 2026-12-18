@@ -107,16 +107,25 @@ function createPoolEditor () {
     }
   }
 
+  let dragging = null
+  const grip = name => `<button type="button" draggable="true" class="pool-grip" aria-label="调整${esc(name)}顺序"
+    title="拖动调整顺序，或聚焦后按方向键"><svg viewBox="0 0 12 18" aria-hidden="true">
+    <circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/>
+    <circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/>
+    <circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></button>`
+
   function renderIndex () {
     const names = new Map(modelsData.map(m => [m.id, m.display_name]))
     const rows = displayedGroups().filter(g => !indexSearch.value || matches([g.name, g.id ? 'pool/' + g.id : 'pool/auto',
       ...g.models.flatMap(id => [id, names.get(id)])].join(' '), indexSearch.value))
     const list = $('pool-index-list')
+    const previous = list.querySelector('[data-pool-id][aria-pressed="true"]')?.dataset.poolId
     const pins = new Set(preferences.pins)
     list.innerHTML = rows.map(g => {
       const pinned = pins.has(g.id)
       const label = (pinned ? '取消置顶' : '置顶') + '「' + esc(g.name) + '」'
       return `<div class="pool-index-row" data-group-row="${esc(g.id)}">
+        ${grip(g.name)}
         <button type="button" data-pool-id="${esc(g.id)}" aria-pressed="${active === g.id}">
           <span>${esc(g.name)}<small>${g.id ? 'pool/' + esc(g.id) : '参与全局路由'}</small></span>
           <b>${g.models.length}</b>
@@ -127,10 +136,8 @@ function createPoolEditor () {
       </div>`
     }).join('') || '<p class="hint">没有匹配的分组</p>'
     const selected = list.querySelector('[data-pool-id][aria-pressed="true"]')?.parentElement
-    if (selected && list.scrollWidth > list.clientWidth) {
-      const item = selected.getBoundingClientRect(), box = list.getBoundingClientRect()
-      if (item.left < box.left) list.scrollLeft += item.left - box.left
-      else if (item.right > box.right) list.scrollLeft += item.right - box.right
+    if (selected && previous !== active && list.clientHeight) {
+      selected.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
     }
   }
   function renderMembers () {
@@ -138,8 +145,8 @@ function createPoolEditor () {
     const ids = group.models
     const rows = ids.map((id, i) => {
       const model = modelsData.find(m => m.id === id)
-      return `<li>
-        <span class="pool-order">${i + 1}</span>
+      return `<li data-member-row="${i}">
+        <span class="pool-order">${grip('第 ' + (i + 1) + ' 个模型')}${i + 1}</span>
         <div class="pool-model-info"><strong>${esc(model?.display_name || id)}</strong>
           <small>${model ? esc(sourceName(model)) + ' · ' + esc(id) : '当前目录未列出此模型'}</small></div>
         <div class="pool-moves">
@@ -167,7 +174,7 @@ function createPoolEditor () {
     if ($('pool-connect')) $('pool-connect').onclick = () => showSourceView('status')
   }
   function render () {
-    if (!poolReady) return
+    if (!poolReady || dragging) return
     if (!current(active)) active = ''
     const {groups: custom, strategy, adaptive, last} = sourcePool
     const valid = new Set(['', ...custom.map(g => g.id)])
@@ -194,11 +201,11 @@ function createPoolEditor () {
     if (dialog.open && !saving) indexChoices()
   }
   async function load (poll = false) {
-    if (saving || dialog.open || policyDialog.open) return
+    if (saving || dragging || dialog.open || policyDialog.open) return
     const request = ++generation
     try {
       const data = await json('/admin/source-pool')
-      if (request !== generation || document.querySelector('dialog[open],.account-menu:popover-open') && poolReady) return
+      if (dragging || request !== generation || document.querySelector('dialog[open],.account-menu:popover-open') && poolReady) return
       if (poll && poolReady && JSON.stringify(sourcePool) === JSON.stringify(data)) return
       poolReady = true
       sourcePool = data
@@ -263,8 +270,8 @@ function createPoolEditor () {
     renderList()
   }
   function available () {
-    const members = existing()
-    return filtered.filter(row => !members.includes(row.id) && !picked.has(row.id))
+    const members = new Set(existing())
+    return filtered.filter(row => !members.has(row.id) && !picked.has(row.id))
   }
   function updateCount () {
     const count = picked.size
@@ -376,13 +383,89 @@ function createPoolEditor () {
         return error('请使用未占用的调用 ID，以字母开头，共 2–32 位，不能使用 auto。')
       }
     } else if (!picked.size) return
-    if ([...picked].some(key => !choices.some(m => m.id === key))) return error('模型目录已变化，请清空后重新选择。')
+    const known = new Set(choices.map(m => m.id))
+    if ([...picked].some(key => !known.has(key))) return error('模型目录已变化，请清空后重新选择。')
     const adding = creating()
     save(draft => {
       if (adding) draft.groups.push({id,name,models:[...picked],failover:creatingPolicy})
       else memberIds(draft,id).push(...picked)
     }, adding ? `已创建「${name}」，共 ${picked.size} 个模型` : `已将 ${picked.size} 个模型加入「${name}」`, id)
   }
+
+  // Dragging a group changes only the local index. Member order is part of the saved route.
+  const board = $('pool')
+  const rowOf = node => node.closest('[data-group-row],[data-member-row]')
+  function canMove (from, to) {
+    if (!to || from === to || from.parentElement !== to.parentElement) return false
+    if (from.hasAttribute('data-member-row')) return true
+    return preferences.pins.includes(from.dataset.groupRow) === preferences.pins.includes(to.dataset.groupRow)
+  }
+  async function moveRow (from, to, keyboard = false) {
+    if (saving || !canMove(from, to)) return
+    let moved
+    if (from.hasAttribute('data-group-row')) {
+      const ids = displayedGroups().map(group => group.id)
+      const start = ids.indexOf(from.dataset.groupRow), end = ids.indexOf(to.dataset.groupRow)
+      ids.splice(end, 0, ...ids.splice(start, 1))
+      preferences.order = ids
+      preferences.sort = sort.value = 'manual'
+      storeIndex()
+      renderIndex()
+      moved = [...$('pool-index-list').children].find(row => row.dataset.groupRow === from.dataset.groupRow)
+    } else {
+      const start = Number(from.dataset.memberRow), end = Number(to.dataset.memberRow)
+      const group = active
+      const member = current(group).models[start]
+      await save(draft => {
+        const ids = memberIds(draft, group)
+        ids.splice(end, 0, ...ids.splice(start, 1))
+      }, '已调整模型顺序')
+      const position = current(group).models.indexOf(member)
+      moved = board.querySelector(`[data-member-row="${position}"]`)
+    }
+    if (keyboard) moved?.querySelector('.pool-grip').focus({preventScroll:true})
+    moved?.scrollIntoView({block:'nearest', inline:'nearest'})
+  }
+  function clearDrag () {
+    dragging?.classList.remove('pool-dragging')
+    board.querySelector('[data-drop]')?.removeAttribute('data-drop')
+    dragging = null
+  }
+  board.addEventListener('dragstart', event => {
+    if (saving || !event.target.matches('.pool-grip')) return
+    dragging = rowOf(event.target)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('application/x-privateserve-row', 'move')
+    event.dataTransfer.setDragImage(dragging, 14, dragging.offsetHeight / 2)
+    const origin = dragging
+    requestAnimationFrame(() => { if (dragging === origin) origin.classList.add('pool-dragging') })
+  })
+  board.addEventListener('dragover', event => {
+    if (!dragging) return
+    const to = rowOf(event.target)
+    board.querySelector('[data-drop]')?.removeAttribute('data-drop')
+    if (!canMove(dragging, to)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    to.dataset.drop = dragging.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before'
+  })
+  board.addEventListener('dragleave', event => {
+    if (dragging && !board.contains(event.relatedTarget)) board.querySelector('[data-drop]')?.removeAttribute('data-drop')
+  })
+  board.addEventListener('drop', event => {
+    if (!dragging) return
+    event.preventDefault()
+    const from = dragging
+    clearDrag()
+    moveRow(from, rowOf(event.target))
+  })
+  board.addEventListener('dragend', clearDrag)
+  board.addEventListener('keydown', event => {
+    if (!event.target.matches('.pool-grip') || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
+    event.preventDefault()
+    const from = rowOf(event.target)
+    moveRow(from, ['ArrowDown','ArrowRight'].includes(event.key) ? from.nextElementSibling : from.previousElementSibling, true)
+  })
 
   $('pool-create').onclick = () => open('@new')
   indexSearch.oninput = renderIndex
