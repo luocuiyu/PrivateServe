@@ -568,15 +568,18 @@ select:focus, input:focus { border-color: #d780a8; }
 }
 .protocols { display: block; font-size: 11px; color: var(--ink-2); }
 .platform-error:not(:empty) { color: var(--bad); margin-top: 8px; font-size: 12px; }
-.direct-group { padding: 18px 0; border-top: 1px solid var(--rule); }
+#direct-block { min-width: 0; }
+#account-groups { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.direct-group { scroll-margin-top: 70px; }
+.direct-group .source-accounts article:last-child { padding-bottom: 0; }
 .direct-group header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-.direct-group h3 { font-size: 14px; margin: 0 0 4px; }
+.direct-group h3 { font-size: 15px; margin: 0 0 4px; }
 .direct-group small { font-size: 11px; color: var(--ink-3); }
 .direct-group .source-actions { margin: 0; padding: 0; border: 0; }
 .direct-group .source-actions .button { min-width: 80px; }
 .direct-balance { font-variant-numeric: tabular-nums; }
 .direct-balance strong { font-size: 17px; }
-#direct-help, #saved-connections { padding-top: 12px; border-top: 1px solid var(--rule); }
+#direct-help, #saved-connections { margin-top: 16px; padding: 14px 17px; border-radius: 12px; border: 1px solid var(--rule); background: var(--panel); }
 #direct-block summary { cursor: pointer; }
 #saved-list > div { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 #saved-list span { margin-right: auto; }

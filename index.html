@@ -167,7 +167,7 @@
         <button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button>
       </div>
       <div id="sources-layout" class="sources-layout">
-      <section class="block account-panel" id="direct-block" aria-labelledby="direct-heading" hidden>
+      <section class="account-panel" id="direct-block" aria-labelledby="direct-heading" hidden>
         <h2 id="direct-heading">更多账号</h2>
         <p class="block-note" id="account-note" role="status">正在读取账号…</p>
         <div id="account-groups"></div>
@@ -1518,7 +1518,7 @@
             '<div class="pool-account-actions">'+(!a.enabled?button('enabled','启用'):expired&&g.method?button('begin','重新登录'):button('refresh',bohr?'刷新光子':'刷新积分'))+menu+'</div>'+
             (problem?'<div class="platform-error" role="status">'+escapeHtml(problem)+'</div>':'')+'</article>'
         }).join('')
-        return '<section class="direct-group" data-source="'+g.source+'"><header><div><h3>'+escapeHtml(g.name)+'</h3><small>'+
+        return '<section class="block direct-group" data-source="'+g.source+'"><header><div><h3>'+escapeHtml(g.name)+'</h3><small>'+
           escapeHtml(g.appLogin?(g.region==='global'?'auth.kro.work':'auth.krowork.com'):g.method||g.reason)+(enabled.length?' · '+enabled.length+' 个已启用':'')+'</small></div><div class="source-actions">'+
           (enabled.length>1&&!g.rotating?button('rotate','开启轮换'):'')+(enabled.length?button('models','查看模型')+button('refresh','刷新全部'):'')+
           (g.browser?button('kro-config','高级设置'):'')+
