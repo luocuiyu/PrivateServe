@@ -261,6 +261,11 @@
         <section class="block pool-index" aria-label="分组索引">
           <div class="pool-line"><h2>分组</h2><small id="pool-group-count"></small></div>
           <input id="pool-index-search" type="search" placeholder="搜索分组、ID 或成员" aria-label="搜索分组、ID 或成员">
+          <select id="pool-index-sort" aria-label="分组显示顺序">
+            <option value="manual">自定义顺序</option>
+            <option value="name">按名称排序</option>
+            <option value="count">模型数量从多到少</option>
+          </select>
           <div id="pool-index-list"></div>
         </section>
         <section class="block pool-members" aria-label="当前分组" id="pool-members"></section>
@@ -1881,9 +1886,10 @@
     }
     function groupOf(model){return model.region==='cn'||model.region==='global'?'workbuddy':model.region}
     function sourceModels(source) {
-      if (source === 'all') return modelsData
-      if (source === 'favorites') return modelsData.filter(model=>favorites.has(model.id))
-      return modelsData.filter(model=>groupOf(model)===source)
+      const visible = modelsData.filter(model => model.id !== 'pool/auto')
+      if (source === 'all') return visible
+      if (source === 'favorites') return visible.filter(model=>favorites.has(model.id))
+      return visible.filter(model=>groupOf(model)===source)
     }
     function switchSource(source) {
       activeSource = source
@@ -2225,7 +2231,7 @@
         renderCCModels()
         renderSourcePool()
         renderSources();renderModels()
-        $('test-all').disabled=!modelsData.length
+        $('test-all').disabled=!sourceModels('all').length
         $('test-progress').textContent='目录已更新 · '+new Date().toLocaleTimeString('zh-CN')
       }catch(error){
         if(version!==modelLoadVersion)return
@@ -2237,7 +2243,7 @@
           $('refresh-models').disabled=false
           $('refresh-models').removeAttribute('aria-busy')
           $('refresh-models').textContent='刷新目录'
-          $('test-all').disabled=!modelsData.length
+          $('test-all').disabled=!sourceModels('all').length
         }
       }
     }
@@ -2249,7 +2255,8 @@
         return
       }
       if(loadingModels||!modelsData.length)return
-      const models=[...modelsData]
+      const models=sourceModels('all')
+      if (!models.length) return
       if(!await ask('测试全部模型？','将向全部 '+models.length+' 条线路发送测试请求，包括筛选范围外的模型。测试可能消耗上游额度。','开始测试',false))return
       stopBatch=false
       $('test-all').textContent='停止测试'

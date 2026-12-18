@@ -410,19 +410,25 @@ select:disabled { --arrow: var(--ink-3); cursor: default; }
 #pool-mode { margin-left: 10px; color: var(--ink-2); font-weight: 400; }
 .pool-config { margin: 14px 0 8px; gap: 10px 24px; }
 .pool-config label, .picker-tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.pool-board { display: grid; gap: 14px; grid-template-columns: clamp(190px,25%,280px) minmax(0,1fr); align-items: start; }
+.pool-board { display: grid; gap: 14px; grid-template-columns: clamp(230px,29%,310px) minmax(0,1fr); align-items: start; }
 .pool-board small, .pool-foot, .picker-origin { color: var(--ink-3); font-size: 11px; line-height: 1.6; }
 .pool-foot { margin: 14px 2px; }
 #pool-index-search { width: 100%; min-width: 0; margin: 12px 0 8px; font-size: 12px; }
-#pool-index-list { display: grid; gap: 4px; }
-#pool-index-list button {
+#pool-index-sort { width: 100%; margin-bottom: 10px; font-size: 12px; }
+#pool-index-list { display: grid; gap: 4px; max-height: max(255px,calc(var(--screen-height,100vh) - 290px)); overflow-y: auto; }
+.pool-index-row { display: flex; align-items: center; border-radius: 8px; min-width: 0; padding-inline: 4px; }
+#pool-index-list [data-pool-id] {
   display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 6px;
-  padding: 10px; background: transparent; border: 0; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600;
+  flex: 1; min-width: 0; padding: 10px 6px; background: transparent; border: 0; border-radius: 8px; color: inherit; font-size: 13px; font-weight: 600;
 }
+.pool-pin { display: grid; place-items: center; padding: 5px; border-radius: 6px; border: 0; color: var(--ink-3); background: transparent; }
+.pool-pin svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; transform: rotate(32deg); }
+.pool-pin:hover { background: var(--panel); color: var(--accent-ink); }
+.pool-pin[aria-pressed=true] svg { color: var(--accent-ink); fill: currentColor; transform: none; }
 #pool-index-list small, .pool-model-info small { display: block; margin-top: 3px; font-weight: 400; overflow-wrap: anywhere; }
 #pool-index-list b { font-size: 12px; font-variant-numeric: tabular-nums; }
-#pool-index-list button:hover, .picker-row:hover { background: var(--paper); }
-#pool-index-list button[aria-pressed="true"], .picker-row:has(input:checked:enabled) { background: var(--accent-soft); color: var(--accent-ink); }
+.pool-index-row:hover, .picker-row:hover { background: var(--paper); }
+.pool-index-row:has([data-pool-id][aria-pressed=true]), .picker-row:has(input:checked:enabled) { background: var(--accent-soft); color: var(--accent-ink); }
 #pool-index-list button[aria-pressed="true"] small { color: inherit; }
 #pool-index-list button span, .pool-model-info { min-width: 0; overflow-wrap: anywhere; }
 .pool-manage { margin-top: 12px; }
@@ -489,7 +495,7 @@ select:disabled { --arrow: var(--ink-3); cursor: default; }
 @container workspace (max-width: 690px) {
   .pool-board { grid-template-columns: minmax(0,1fr); }
   #pool-index-list { display: flex; overflow-x: auto; padding-bottom: 4px; }
-  #pool-index-list button { min-width: 140px; max-width: 190px; flex-shrink: 0; }
+  .pool-index-row { flex: 0 0 196px; }
 }
 @container workspace (max-width: 470px) {
   .pool-moves { grid-column: 2; }

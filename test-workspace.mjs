@@ -50,6 +50,15 @@ test('market preserves route IDs, filters before grouping, ranks measured routes
   assert.equal(data.market(models, stats, 'stable', 'default').flat().length, 2)
 })
 
+test('pool sorting pins selected groups and leaves dispatch order unchanged', () => {
+  const rows = [{ id: 'first', name: 'Pool 10', models: [] }, { id: 'second', name: 'Pool 2', models: [1, 2] }, { id: '', name: 'Default', models: [3] }]
+  const order = prefs => data.poolIndex(rows, prefs).map(g => g.id)
+  assert.deepEqual(order({ sort: 'name', pins: [''] }), ['', 'second', 'first'])
+  assert.deepEqual(order({ sort: 'count' }), ['second', '', 'first'])
+  assert.deepEqual(order({ sort: 'manual', order: ['second','first'], pins: ['first','second'] }), ['second', 'first', ''])
+  assert.deepEqual(rows.map(g => g.id), ['first','second',''])
+})
+
 test('expiry distinguishes today, rolling windows and unknown or expired grants', () => {
   const accounts = [{ id: 'one', expiring: [0,1,16,100,300].map(n => ({ at: now + n * hour, amount: n })) }, { id: 'two' }]
   assert.deepEqual(data.expiring(accounts, 0, now).map(e => e.amount), [1])

@@ -8,6 +8,25 @@ function createPoolEditor () {
   let active = '', saving = false, generation = 0, choices = [], filtered = []
   const picked = new Set()
   const groups = () => [{ id: '', name: '默认组', models: sourcePool.models }, ...sourcePool.groups]
+  const sort = $('pool-index-sort')
+  const preferenceKey = 'private-serve-pool-index'
+  const preferences = { sort: 'manual', pins: [], order: [] }
+  try {
+    const saved = JSON.parse(localStorage.getItem(preferenceKey))
+    if (Array.isArray(saved?.pins)) preferences.pins = saved.pins
+    if (Array.isArray(saved?.order)) preferences.order = saved.order
+    if (['name', 'count'].includes(saved?.sort)) sort.value = preferences.sort = saved.sort
+  } catch { /* Use the default ordering if preferences are unavailable. */ }
+  const displayedGroups = () => ConsoleData.poolIndex(groups(), preferences)
+  function storeIndex () {
+    try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)) }
+    catch { notice('分组显示设置仅在本次使用中有效。', true) }
+  }
+  sort.onchange = () => {
+    preferences.sort = sort.value
+    storeIndex()
+    renderIndex()
+  }
   const current = id => groups().find(g => g.id === id)
   const sourceName = model => modelSources.find(s => s.id === groupOf(model))?.name || model.region || '其他'
   const matches = (text, input) => input.trim().toLowerCase().split(/\s+/).every(term => text.toLowerCase().includes(term))
@@ -89,15 +108,25 @@ function createPoolEditor () {
   }
 
   function renderIndex () {
-    const rows = groups().filter(g => matches([g.name, g.id ? 'pool/' + g.id : 'pool/auto',
-      ...g.models.flatMap(id => [id, modelsData.find(m => m.id === id)?.display_name])].join(' '), indexSearch.value))
-    $('pool-index-list').innerHTML = rows.map(g => `
-      <button type="button" data-pool-id="${esc(g.id)}" aria-pressed="${active === g.id}">
-        <span>${esc(g.name)}<small>${g.id ? 'pool/' + esc(g.id) : '参与全局路由'}</small></span>
-        <b>${g.models.length}</b>
-      </button>`).join('') || '<p class="hint">没有匹配的分组</p>'
+    const names = new Map(modelsData.map(m => [m.id, m.display_name]))
+    const rows = displayedGroups().filter(g => !indexSearch.value || matches([g.name, g.id ? 'pool/' + g.id : 'pool/auto',
+      ...g.models.flatMap(id => [id, names.get(id)])].join(' '), indexSearch.value))
     const list = $('pool-index-list')
-    const selected = list.querySelector('[aria-pressed="true"]')
+    const pins = new Set(preferences.pins)
+    list.innerHTML = rows.map(g => {
+      const pinned = pins.has(g.id)
+      const label = (pinned ? '取消置顶' : '置顶') + '「' + esc(g.name) + '」'
+      return `<div class="pool-index-row" data-group-row="${esc(g.id)}">
+        <button type="button" data-pool-id="${esc(g.id)}" aria-pressed="${active === g.id}">
+          <span>${esc(g.name)}<small>${g.id ? 'pool/' + esc(g.id) : '参与全局路由'}</small></span>
+          <b>${g.models.length}</b>
+        </button>
+        <button type="button" class="pool-pin" aria-label="${label}" title="${label}" aria-pressed="${pinned}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l-1 2v5l4 4v1H5v-1l4-4V5zM12 15v6"/></svg>
+        </button>
+      </div>`
+    }).join('') || '<p class="hint">没有匹配的分组</p>'
+    const selected = list.querySelector('[data-pool-id][aria-pressed="true"]')?.parentElement
     if (selected && list.scrollWidth > list.clientWidth) {
       const item = selected.getBoundingClientRect(), box = list.getBoundingClientRect()
       if (item.left < box.left) list.scrollLeft += item.left - box.left
@@ -141,6 +170,12 @@ function createPoolEditor () {
     if (!poolReady) return
     if (!current(active)) active = ''
     const {groups: custom, strategy, adaptive, last} = sourcePool
+    const valid = new Set(['', ...custom.map(g => g.id)])
+    if ([...preferences.pins, ...preferences.order].some(id => !valid.has(id))) {
+      preferences.pins = preferences.pins.filter(id => valid.has(id))
+      preferences.order = preferences.order.filter(id => valid.has(id))
+      storeIndex()
+    }
     const configured = groups().filter(g => g.models.length)
     const count = new Set(configured.flatMap(g => g.models)).size
     $('dashboard-group-count').textContent = String(custom.length)
@@ -266,7 +301,7 @@ function createPoolEditor () {
     $('picker-form').reset()
     error('')
     picked.clear()
-    const list = groups()
+    const list = displayedGroups()
     creatingPolicy = defaults
     $('picker-policy-summary').textContent = policySummary(creatingPolicy)
     target.innerHTML = list.map(g => option(g.id,g.name + (g.id ? ' · pool/' + g.id : '') + '（' + g.models.length + '）')).join('') +
@@ -352,6 +387,17 @@ function createPoolEditor () {
   $('pool-create').onclick = () => open('@new')
   indexSearch.oninput = renderIndex
   $('pool-index-list').onclick = e => {
+    if (e.target.closest('.pool-pin')) {
+      const id = e.target.closest('[data-group-row]').dataset.groupRow
+      const pinned = preferences.pins.includes(id)
+      preferences.pins = pinned ? preferences.pins.filter(key => key !== id) : [...preferences.pins, id]
+      storeIndex()
+      renderIndex()
+      const row = [...$('pool-index-list').children].find(row => row.dataset.groupRow === id)
+      row?.querySelector('.pool-pin').focus({preventScroll:true})
+      row?.scrollIntoView({block:'nearest',inline:'nearest'})
+      return
+    }
     const item = e.target.closest('[data-pool-id]')
     if (!item) return
     active = item.dataset.poolId

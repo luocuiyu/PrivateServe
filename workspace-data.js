@@ -97,6 +97,19 @@ const ConsoleData = (() => {
     return result
   }
 
+  // Display order must not mutate the routing order used by pool/auto.
+  function poolIndex (groups, { sort, pins = [], order = [] }) {
+    const pinned = new Set(pins)
+    const positions = new Map(order.map((id, i) => [id, i]))
+    return [...groups].sort((a, b) => {
+      const pin = Number(pinned.has(b.id)) - Number(pinned.has(a.id))
+      if (pin) return pin
+      if (sort === 'name') return a.name.localeCompare(b.name, 'zh-CN', { numeric: true })
+      if (sort === 'count') return b.models.length - a.models.length
+      return (positions.get(a.id) ?? order.length) - (positions.get(b.id) ?? order.length)
+    })
+  }
+
   function expiring (accounts, days, now = Date.now()) {
     const end = days === 0 ? dayStart(now, 1) : now + days * 24 * hour
     return accounts.flatMap(a => (a.expiring || []).filter(e => e.at > now && e.at < end)
@@ -121,7 +134,7 @@ const ConsoleData = (() => {
       return { id, ...metrics(calls), last: calls[0], failures: firstSuccess < 0 ? calls.length : firstSuccess }
     })
   }
-  return { sum, metrics, trend, availability, indexDay, dayStart, key, market, expiring, sourceOf, health }
+  return { sum, metrics, trend, availability, indexDay, dayStart, key, market, poolIndex, expiring, sourceOf, health }
 })()
 
 if (typeof module !== 'undefined') module.exports = ConsoleData
