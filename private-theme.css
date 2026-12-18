@@ -329,15 +329,9 @@ select:focus, input:focus { border-color: #d780a8; }
 .external-form { margin: 18px 0 20px; }
 .external-form label { color: var(--ink-2); }
 .route-panel { max-width: none; margin-top: 0; }
-.pool-group-form { border-top-color: var(--rule); }
-.pool-group-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .pool-id-field { display: flex; align-items: center; min-height: 38px; overflow: hidden; border: 1px solid var(--rule); border-radius: 9px; background: var(--panel); }
 .pool-id-field > span { padding: 0 3px 0 12px; color: var(--ink-2); font: 600 12px Consolas, monospace; }
 .pool-id-field input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font-family: Consolas, monospace; }
-.pool-group-route { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.pool-group-route code { padding: 4px 7px; border-radius: 6px; background: var(--paper-2); color: var(--accent-ink); }
-.pool-group-route .btn { min-height: 27px; padding: 0 8px; }
-.pool-group-route small { color: var(--ink-3); }
 
 /* Model catalog */
 .source-tabs { display: flex; margin-bottom: 14px; background: transparent; border: 0; border-radius: 0; flex-wrap: wrap; gap: 6px; padding: 2px 0; overflow: visible; }
@@ -382,11 +376,88 @@ select:focus, input:focus { border-color: #d780a8; }
 .models-pagination { border-top-color: var(--rule); }
 
 /* Model pools, keys, help, updates */
-.pool-hero { position: relative; margin-bottom: 14px; padding: 18px 150px 18px 20px; border: 1px solid var(--rule); background: var(--panel); border-radius: 12px; }
-.pool-hero span { display: block; color: var(--ink-2); font-size: 12px; }
-.pool-hero strong { display: block; margin-top: 3px; color: var(--accent-ink); font: 700 21px/1.2 Consolas, monospace; }
-.pool-hero p { margin: 5px 0 0; color: var(--ink-3); font-size: 11px; }
-.pool-hero .button { position: absolute; right: 22px; top: 34px; }
+/* Pool navigation and searchable upstream picker */
+.pool-line, .pool-config, .pool-route, .pool-moves, .picker-tools > div, .picker-bottom > div {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.pool-line { justify-content: space-between; gap: 12px; }
+.pool-line > *, .pool-config > * { min-width: 0; overflow-wrap: anywhere; }
+.pool-route code { color: var(--accent-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pool-routing { margin-bottom: 14px; }
+#pool .hint { margin: 5px 0 0; line-height: 1.7; }
+#pool-options { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 12px; font-size: 12px; }
+#pool-options summary { cursor: pointer; font-weight: 600; }
+#pool-mode { margin-left: 10px; color: var(--ink-2); font-weight: 400; }
+.pool-config { margin: 14px 0 8px; gap: 10px 24px; }
+.pool-config label, .picker-tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pool-board { display: grid; gap: 14px; grid-template-columns: clamp(190px,25%,280px) minmax(0,1fr); align-items: start; }
+.pool-board small, .pool-foot, .picker-origin { color: var(--ink-3); font-size: 11px; line-height: 1.6; }
+.pool-foot { margin: 14px 2px; }
+#pool-index-search { width: 100%; min-width: 0; margin: 12px 0 8px; font-size: 12px; }
+#pool-index-list { display: grid; gap: 4px; }
+#pool-index-list button {
+  display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 6px;
+  padding: 10px; background: transparent; border: 0; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600;
+}
+#pool-index-list small, .pool-model-info small { display: block; margin-top: 3px; font-weight: 400; overflow-wrap: anywhere; }
+#pool-index-list b { font-size: 12px; font-variant-numeric: tabular-nums; }
+#pool-index-list button:hover, .picker-row:hover { background: var(--paper); }
+#pool-index-list button[aria-pressed="true"], .picker-row:has(input:checked:enabled) { background: var(--accent-soft); color: var(--accent-ink); }
+#pool-index-list button[aria-pressed="true"] small { color: inherit; }
+#pool-index-list button span, .pool-model-info { min-width: 0; overflow-wrap: anywhere; }
+.pool-manage { margin-top: 12px; }
+.pool-items { padding: 0; margin: 14px 0 0; list-style: none; }
+.pool-items li, .picker-row { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; font-size: 13px; }
+.pool-items li { padding: 14px 0; border-top: 1px solid var(--rule); }
+.pool-items li:last-child { padding-bottom: 0; }
+.pool-order { text-align: center; min-width: 22px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pool-moves { gap: 4px; }
+.pool-moves .btn { padding: 0 8px; min-width: 30px; }
+.pool-blank { padding: 32px 10px; text-align: center; font-size: 12px; color: var(--ink-2); }
+.pool-blank strong { color: var(--ink); font-size: 14px; }
+.pool-blank p { margin: 6px 0 14px; }
+#pool-picker { padding: 0; width: min(660px,94%); border: 1px solid var(--rule); }
+#picker-form { padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; font-size: 12px;
+  max-height: calc(var(--screen-height,100vh) - 40px); overflow: auto; }
+#picker-close { font-size: 20px; padding: 0; width: 32px; border: 0; }
+#picker-target-row:not([hidden]) { display: flex; gap: 12px; align-items: center; }
+#picker-target { flex: 1; }
+.picker-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.picker-fields label { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
+#picker-form :is(input:not([type=checkbox]),select) { width: 100%; min-width: 0; font-size: 12px; }
+#picker-form .pool-id-field { min-height: 36px; background: var(--paper-2); }
+#picker-form #picker-id { border: 0; padding-left: 0; }
+#picker-form .pool-id-field:focus-within { outline: 2px solid var(--accent); }
+#picker-form #picker-id:focus { outline: 0; }
+#picker-form .hint { margin: 6px 0 0; font-size: 11px; }
+.picker-filters { grid-template-columns: minmax(0,1fr) 30%; }
+.picker-tools { color: var(--ink-2); }
+.picker-tools .text-link { background: none; border: 0; padding: 3px 5px; }
+#picker-list { flex: 1 1 340px; min-height: 110px; border: 1px solid var(--rule); border-radius: 9px; overflow: auto; overscroll-behavior: contain; }
+.picker-row { padding: 9px 12px; cursor: pointer; }
+.picker-row + .picker-row { border-top: 1px solid var(--rule); }
+.picker-row:has(:disabled) { cursor: default; color: var(--ink-3); }
+.picker-row:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.picker-row input, .picker-tools input { width: 15px; height: 15px; margin: 0; }
+.picker-row small { color: var(--ink-2); font: 11px/1.45 Consolas, monospace; }
+.picker-origin { max-width: 144px; overflow-wrap: anywhere; text-align: right; }
+#picker-error { color: var(--bad); margin: 0; }
+#picker-status { font-weight: 600; color: var(--accent-ink); }
+@container workspace (max-width: 690px) {
+  .pool-board { grid-template-columns: minmax(0,1fr); }
+  #pool-index-list { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  #pool-index-list button { min-width: 140px; max-width: 190px; flex-shrink: 0; }
+}
+@container workspace (max-width: 470px) {
+  .pool-moves { grid-column: 2; }
+  .pool-items li { grid-template-columns: auto minmax(0,1fr); }
+}
+@media (max-width: 590px) {
+  #picker-form { padding: 12px; gap: 8px; }
+  .picker-fields { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .picker-row { grid-template-columns: auto minmax(0,1fr); }
+  .picker-origin { grid-column: 2; text-align: left; }
+}
 .keys-layout { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr); gap: 14px; align-items: start; max-width: none; }
 .keys-layout > .block:first-child { grid-row: span 2; padding: 20px; border: 1px solid var(--rule); }
 .keys-layout > .block { margin: 0; }
@@ -669,8 +740,6 @@ a.dashboard-stat small { color: var(--accent-ink); }
   .hero-actions { flex-wrap: wrap; }
   .hero-actions .button { padding: 0 9px; }
   .workspace-tabs { flex-wrap: wrap; }
-  .pool-hero { padding: 16px; }
-  .pool-hero .button { position: static; margin-top: 12px; }
   .view-kicker, .view-crumb::before, kbd { display: none; }
   .view-head-right { gap: 8px; }
   .vendor-toolbar { width: 100%; margin: 0; justify-content: space-between; }

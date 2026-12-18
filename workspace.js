@@ -372,7 +372,7 @@ const workspace = (() => {
       const tone = !s.count ? 'none' : s.good === s.count ? 'ok' : !s.good ? 'bad' : 'mix'
       return `<i data-slot="${tone}" title="${time(s.at)} 起 · ${s.count ? s.good + ' / ' + s.count + ' 成功' : '无记录'}"></i>`
     }).join('')
-    const inPool = sourcePool.models.includes(m.id)
+    const inPool = sourcePool.models.includes(m.id) || sourcePool.groups.some(g => g.models.includes(m.id))
     const groupCount = new Set(group.map(item => item.region === 'external' ? item.id.split('/')[1] : groupOf(item))).size
     const facts = [m.credit_multiplier != null ? '倍率 ×' + fmt(m.credit_multiplier) : '', m.max_input ? '输入 ' + fmt(m.max_input) : ''].filter(Boolean)
     return `<article class="model-row" data-model-id="${id}">
@@ -392,7 +392,7 @@ const workspace = (() => {
       </div>
       <div class="market-footer"><span class="model-status is-${status.kind}" data-status role="status">${statusContent(m,status)}</span>
         <div class="model-actions"><button class="btn" data-test-model="${id}" ${batchRunning || runningTests.has(m.id) ? 'disabled' : ''}>测试</button>
-        ${m.region === 'pool' ? '' : `<button class="btn" data-add-model="${id}" title="加入默认组" ${!poolReady || inPool ? 'disabled' : ''}>${inPool ? '已在默认组' : '加入模型池'}</button>`}
+        ${m.region === 'pool' ? '' : `<button class="btn" data-add-model="${id}" title="选择分组或新建分组" ${!poolReady ? 'disabled' : ''}>${inPool ? '加入其他组' : '加入模型池'}</button>`}
         ${ccAvailable ? `<button class="btn" data-connect="${id}" aria-label="接入 CC Switch">CC Switch</button>` : ''}</div>
       </div>${poolMemberList(m)}</article>`
   }
@@ -498,17 +498,9 @@ const workspace = (() => {
       const model = modelsData.find(m => m.id === event.target.value)
       if (model) { chosen.set(D.key(model), model.id); renderModels() }
     }
-    $('models-list').addEventListener('click', async event => {
+    $('models-list').addEventListener('click', event => {
       const button = event.target.closest('[data-add-model]')
-      if (!button) return
-      const id = button.dataset.addModel
-      if (!poolReady) return notice('请等模型池加载完成', true)
-      if (sourcePool.models.includes(id)) return
-      if (sourcePool.models.length >= 12) return notice('默认组已满，可在模型池中新建分组', true)
-      button.disabled = true
-      sourcePool.models.push(id)
-      await saveSourcePool()
-      renderModels()
+      if (button) poolEditor.openFromMarket(button.dataset.addModel)
     })
     $('health-refresh').onclick = () => feedbackUI.run($('health-refresh'), async () => {
       await Promise.all([loadSourcePool(true), live(), historyData(), loadAccounts(), loadQuwork()])

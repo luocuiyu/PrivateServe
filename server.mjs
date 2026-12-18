@@ -2024,7 +2024,7 @@ const server = http.createServer((req, res) => {
     } catch { writeJson(res, 500, { error: 'Management UI is missing.' }) }
     return
   }
-  if (['/workspace-data.js', '/workspace.js', '/feedback.js'].includes(route) && req.method === 'GET') {
+  if (['/workspace-data.js', '/workspace.js', '/pool-editor.js', '/feedback.js'].includes(route) && req.method === 'GET') {
     try {
       const script = fs.readFileSync(path.join(HERE, route.slice(1)))
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })

@@ -1,6 +1,6 @@
 {
   "name": "private-serve",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -82,6 +82,7 @@
           "gateway-usage.mjs",
           "workspace-data.js",
           "workspace.js",
+          "pool-editor.js",
           "feedback.js",
           "external-upstreams.mjs",
           "index.html",
