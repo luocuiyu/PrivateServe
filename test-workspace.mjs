@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import data from './workspace-data.js'
 
 const now = new Date(2026, 11, 17, 10, 0).getTime()
@@ -55,4 +56,19 @@ test('expiry distinguishes today, rolling windows and unknown or expired grants'
   assert.deepEqual(data.expiring(accounts, 3, now).map(e => e.amount), [1,16])
   assert.deepEqual(data.expiring(accounts, 7, now).map(e => e.amount), [1,16,100])
   assert.equal(data.expiring(accounts, 30, now).length, 4)
+})
+
+test('guide destinations, source tabs and copy targets exist in the workspace', () => {
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
+  const guide = html.match(/<section [^>]*id="guide"[^>]*>([\s\S]*?)<\/main>/)?.[1]
+  assert.ok(guide)
+  const values = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]))
+  const views = values(html, /<section class="view[^"]*" id="([^"]+)"/g)
+  const links = values(guide, /href="#([^"]+)"/g)
+  for (const id of ['sources', 'models', 'switch', 'keys', 'usage']) assert.ok(links.has(id), id)
+  for (const id of links) assert.ok(views.has(id), id)
+  assert.deepEqual(values(guide, /data-source-tab="([^"]+)"/g), values(html, /data-source-view="([^"]+)"/g))
+  const targets = values(guide, /data-copy="([^"]+)"/g)
+  assert.deepEqual(targets, new Set(['guide-openai-url', 'guide-anthropic-url']))
+  for (const id of targets) assert.ok(guide.includes(`id="${id}"`), id)
 })

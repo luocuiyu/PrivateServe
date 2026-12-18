@@ -400,13 +400,8 @@ select:focus, input:focus { border-color: #d780a8; }
 .terminal pre { color: #f9d9e8; font-size: 11px; }
 .keys-layout [aria-labelledby="connect-title"] .field { display: block; width: 100%; margin: 0 0 12px; }
 .copy-row code { min-width: 0; color: var(--ink-2); font-size: 10px; }
-.guide-view { max-width: none; }
-.guide-steps, .guide-more { gap: 12px; }
-.guide-step { gap: 13px; padding: 20px; border-color: var(--rule); border-radius: 12px; }
-.guide-number { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
-.guide-step h2 { font-size: 14px; }
-.guide-step p, .guide-more p { color: var(--ink-3); font-size: 11px; }
-.guide-more .block { border-color: var(--rule); }
+.guide-layout .block { padding: clamp(16px, 1.8vw, 26px); }
+.guide-layout .button { display: inline-flex; align-items: center; justify-content: center; }
 .update-panel { max-width: none; min-height: 175px; margin: 0; padding: 22px; border: 1px solid var(--rule); background: var(--panel); box-shadow: none; border-radius: 12px; }
 .update-panel .block-head { margin-bottom: 5px; }
 .update-panel h2 { color: var(--ink); font-size: 15px; }
@@ -650,7 +645,7 @@ a.dashboard-stat small { color: var(--accent-ink); }
 }
 @container workspace (max-width: 800px) {
   .source-grid, .pool-group-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .keys-layout, .guide-steps, .guide-more { grid-template-columns: 1fr; }
+  .keys-layout { grid-template-columns: 1fr; }
   .keys-layout > .block:first-child { grid-row: auto; }
   .external-form, .pool-group-form { grid-template-columns: 1fr 1fr; }
   .pool-group-list { grid-template-columns: 1fr; }
@@ -669,7 +664,6 @@ a.dashboard-stat small { color: var(--accent-ink); }
   .view-kicker, .view-crumb::before, kbd { display: none; }
   .view-head-right { gap: 8px; }
   .vendor-toolbar { width: 100%; margin: 0; justify-content: space-between; }
-  .guide-addresses > div { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 640px) {
   :root { --pad: 12px; }
