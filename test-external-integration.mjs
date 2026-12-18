@@ -17,6 +17,10 @@ test('configured upstream appears in catalog and answers direct and pooled reque
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
       received.push(JSON.parse(Buffer.concat(chunks).toString()))
+      if (received.at(-1).model === 'test/limited') {
+        res.writeHead(429, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'limited' } }))
+        return
+      }
       if (received.at(-1).stream) {
         res.setHeader('Content-Type', 'text/event-stream')
         res.end('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
@@ -76,6 +80,32 @@ test('configured upstream appears in catalog and answers direct and pooled reque
       assert.equal((await result.json()).choices[0].message.content, 'OK')
     }
     assert.deepEqual(selected, ['ext/mock/test/model', 'ext/mock/test/other'])
+    await call('/admin/external-upstreams/mock/models', 'POST', { models: ['test/model', 'test/limited', 'test/other'] })
+    const failover = { strategy: 'priority', conditions: ['rate'], maxSwitches: 1, timeoutSeconds: 10 }
+    const groups = [{ id: 'group-1', name: '独立组', models: ['ext/mock/test/limited', 'ext/mock/test/other'], failover }]
+    const save = () => call('/admin/source-pool', 'POST', { models: ['ext/mock/test/model'], groups, strategy: 'priority' })
+    const request = { model: 'pool/group-1', messages: [{ role: 'user', content: 'Hi' }], stream: false }
+    assert.equal((await save()).status, 200)
+    assert.deepEqual((await (await call('/admin/source-pool')).json()).groups[0].failover, failover)
+    for (const path of ['/v1/chat/completions', '/v1/messages']) {
+      received.length = 0
+      const result = await call(path, 'POST', { ...request, max_tokens: 16 }, key)
+      assert.equal(result.status, 200)
+      assert.equal(result.headers.get('x-privateserve-pool-attempts'), '2')
+      assert.equal(result.headers.get('x-local-model-gateway-upstream'), 'ext/mock/test/other')
+      assert.deepEqual(received.map(item => item.model), ['test/limited', 'test/other'])
+      await result.text()
+    }
+    for (const policy of [{ maxSwitches: 0 }, { maxSwitches: 1, conditions: ['timeout'] }]) {
+      Object.assign(failover, policy)
+      assert.equal((await save()).status, 200)
+      received.length = 0
+      assert.equal((await call('/v1/chat/completions', 'POST', request, key)).status, 429)
+      assert.deepEqual(received.map(item => item.model), ['test/limited'])
+    }
+    failover.maxSwitches = -1
+    assert.equal((await save()).status, 400)
+    assert.equal((await (await call('/admin/source-pool')).json()).groups[0].failover.maxSwitches, 1)
   } finally {
     child.kill()
     if (child.exitCode === null) await new Promise(resolve => child.once('exit', resolve))

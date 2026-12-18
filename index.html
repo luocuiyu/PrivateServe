@@ -239,22 +239,22 @@
     <section class="view" id="pool" aria-labelledby="pool-page-title" hidden>
       <div class="page-head">
         <div class="page-head-text"><h1 id="pool-page-title">模型池</h1>
-          <p class="lead">选择分组，添加模型，再把调用 ID 填入客户端的模型栏。</p>
+          <p class="lead">把分组 ID 填入客户端的模型栏，故障时只在组内切换。</p>
         </div>
         <button type="button" class="button primary" id="pool-create" disabled>＋ 新建分组</button>
       </div>
       <section class="block pool-routing" aria-label="全局路由">
         <div class="pool-line">
-          <div><h2>全部分组</h2><p id="pool-summary" class="hint">正在加载模型池…</p></div>
+          <div><h2>跨组调用</h2><p id="pool-summary" class="hint">正在加载模型池…</p></div>
           <div class="pool-route"><code>pool/auto</code><button type="button" class="btn" data-copy-text="pool/auto">复制调用 ID</button></div>
         </div>
         <details id="pool-options">
-          <summary>路由设置 <span id="pool-mode"></span></summary>
+          <summary>跨组路由设置 <span id="pool-mode"></span></summary>
           <div class="pool-config">
             <label>调用顺序 <select id="source-pool-strategy" disabled><option value="priority">默认组优先</option><option value="round-robin">分组轮换</option></select></label>
             <label><input type="checkbox" id="source-pool-adaptive" disabled> 优先使用近期可用模型</label>
           </div>
-          <p class="hint">调用 pool/auto 时，只尝试协议兼容的模型。开启可用性优先后，限流、网络或服务异常的线路会在同一协议下排到最后，60 秒后恢复。</p>
+          <p class="hint">pool/auto 使用独立规则，在所有组内尝试兼容线路，不使用自定义组的切换次数和条件。开启可用性优先后，近期失败的线路会后移 60 秒。</p>
         </details>
       </section>
       <div class="pool-board">
@@ -519,7 +519,8 @@
             </details>
             <details><summary>如何在多个模型之间切换？</summary>
               <p>在<a href="#pool">模型池</a>点击「新建分组」，填写名称，按模型名、ID、账号或来源搜索，勾选多个模型后确认。切换筛选条件会保留勾选，用「只看已选」核对。已有分组可以从左侧索引找到，再点「添加模型」。</p>
-              <p>复制分组 ID（如 <code>pool/coding</code>）到客户端的模型栏，即可在该组内切换。使用 <code>pool/auto</code> 可跨组调用。</p>
+              <p>点击「故障切换」，选择调用顺序、触发条件和最大切换次数。填 2 表示首次调用失败后最多换两次，同一请求不会重复尝试同一个模型。</p>
+              <p>将分组 ID（如 <code>pool/group-1</code>）填入客户端的模型栏或接口的 <code>model</code> 字段。该请求只在此组内切换。需要跨组调用时使用 <code>pool/auto</code>。</p>
             </details>
             <details><summary>连接失败或返回 401、402、429？</summary>
               <p>先到<a href="#health">服务健康</a>查看故障。连不上时检查程序是否运行、地址是否重复加了 /v1。401 先核对本机密钥，若模型测试也失败，再检查上游登录。</p>
@@ -615,6 +616,7 @@
         <label>调用 ID<span class="pool-id-field"><span>pool/</span><input id="picker-id" maxlength="32" spellcheck="false" aria-describedby="picker-id-hint"></span></label>
       </div>
       <p class="hint" id="picker-id-hint">ID 可修改，创建后固定。用字母开头，可含数字和短横线，共 2–32 位。</p>
+      <div class="pool-line pool-policy"><span id="picker-policy-summary"></span><button type="button" class="btn" id="picker-policy">故障切换</button></div>
     </div>
     <div class="picker-fields picker-filters">
       <input type="search" id="picker-query" aria-label="搜索上游模型" placeholder="搜索模型、ID、账号或来源">
@@ -632,6 +634,32 @@
       <span id="picker-status" role="status"></span>
       <div><button type="button" class="button" id="picker-cancel">取消</button>
         <button type="submit" class="button primary" id="picker-submit">添加模型</button></div>
+    </div>
+  </form>
+</dialog>
+<dialog id="pool-failover" aria-labelledby="failover-title">
+  <form id="failover-form" autocomplete="off">
+    <div class="pool-line"><h2 id="failover-title">组内故障切换</h2><code id="failover-id"></code></div>
+    <label>调用顺序
+      <select id="failover-strategy">
+        <option value="round-robin">轮询 · 每次请求轮换起点</option>
+        <option value="priority">顺序优先 · 每次从第一项开始</option>
+      </select>
+    </label>
+    <div class="picker-fields">
+      <label>最大切换次数<input type="number" id="failover-max" min="0" step="1" placeholder="留空尝试一轮" aria-describedby="failover-hint"></label>
+      <label>单次等待响应头（秒）<input type="number" id="failover-timeout" required min="1" max="600" step="1"></label>
+    </div>
+    <p id="failover-hint" class="hint" role="status"></p>
+    <fieldset>
+      <legend>遇到哪些错误时切换</legend>
+      <div id="failover-conditions"></div>
+    </fieldset>
+    <p class="hint">仅尝试组内兼容当前协议的模型，每个模型最多一次。未勾选的错误直接返回。流式输出开始后不再切换。</p>
+    <p id="failover-error" role="alert" hidden></p>
+    <div class="pool-line"><button type="button" class="text-link" id="failover-reset">恢复默认</button>
+      <div><button type="button" class="button" id="failover-cancel">取消</button>
+        <button type="submit" class="button primary" id="failover-save">保存设置</button></div>
     </div>
   </form>
 </dialog>

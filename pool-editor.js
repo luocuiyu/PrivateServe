@@ -19,6 +19,75 @@ function createPoolEditor () {
     $('picker-error').textContent = message
     $('picker-error').hidden = !message
   }
+  const policyDialog = $('pool-failover')
+  const conditions = {
+    rate: '请求限流 · 429', quota: '额度不足 · 402',
+    auth: '认证或权限 · 401 / 403', missing: '模型不存在 · 404',
+    network: '连接或网关异常 · 502', timeout: '超时 · 408 / 504',
+    server: '其他服务错误 · 5xx', other: '其他错误 · 含 400 / 422'
+  }
+  const defaults = { strategy: 'round-robin', maxSwitches: 2, timeoutSeconds: 45,
+    conditions: Object.keys(conditions).filter(key => key !== 'other') }
+  const legacy = { ...defaults, maxSwitches: null, conditions: Object.keys(conditions) }
+  let creatingPolicy = defaults
+  const policySummary = policy => {
+    const {strategy, maxSwitches, conditions} = policy || legacy
+    const count = maxSwitches === 0 || !conditions.length ? '不切换' :
+      maxSwitches === null ? '最多一轮' : '最多切换 ' + maxSwitches + ' 次'
+    return (strategy === 'priority' ? '顺序优先' : '轮询') + ' · ' + count +
+      (conditions.length && maxSwitches !== 0 ? ' · ' + conditions.length + ' 种条件' : '')
+  }
+  function explainPolicy () {
+    const max = $('failover-max').value
+    const any = $('failover-conditions').querySelector(':checked')
+    $('failover-hint').textContent = !any || max === '0' ? '仅调用一次，失败后直接返回。' :
+      !max ? '不限制次数，最多尝试一轮。填 0 关闭切换。' :
+      '首次调用不计入切换次数，最多尝试 ' + (Number(max) + 1) + ' 个不同模型。填 0 关闭切换。'
+  }
+  function fillPolicy (policy) {
+    $('failover-strategy').value = policy.strategy
+    $('failover-max').value = policy.maxSwitches ?? ''
+    $('failover-timeout').value = policy.timeoutSeconds ?? 45
+    $('failover-conditions').innerHTML = Object.entries(conditions).map(([key,label]) =>
+      `<label><input type="checkbox" value="${key}" ${policy.conditions.includes(key) ? 'checked' : ''}>${label}</label>`).join('')
+    $('failover-error').hidden = true
+    explainPolicy()
+  }
+  function editPolicy () {
+    const adding = dialog.open
+    $('failover-id').textContent = 'pool/' + (adding ? $('picker-id').value.trim().toLowerCase() : active)
+    $('failover-save').textContent = adding ? '应用到新分组' : '保存设置'
+    fillPolicy(adding ? creatingPolicy : current(active).failover || legacy)
+    policyDialog.showModal()
+  }
+  $('picker-policy').onclick = editPolicy
+  $('failover-cancel').onclick = () => policyDialog.close()
+  $('failover-reset').onclick = () => fillPolicy(defaults)
+  $('failover-form').oninput = explainPolicy
+  policyDialog.oncancel = e => { if (saving) e.preventDefault() }
+  $('failover-form').onsubmit = e => {
+    e.preventDefault()
+    const max = $('failover-max')
+    const policy = {
+      strategy: $('failover-strategy').value,
+      maxSwitches: max.value === '' ? null : max.valueAsNumber,
+      timeoutSeconds: $('failover-timeout').valueAsNumber,
+      conditions: [...$('failover-conditions').querySelectorAll(':checked')].map(box => box.value)
+    }
+    if (policy.maxSwitches !== null && !Number.isSafeInteger(policy.maxSwitches)) {
+      $('failover-error').textContent = '切换次数超出有效整数范围。'
+      $('failover-error').hidden = false
+      return
+    }
+    if (dialog.open) {
+      creatingPolicy = policy
+      $('picker-policy-summary').textContent = policySummary(policy)
+      policyDialog.close()
+    } else {
+      save(draft => { draft.groups.find(g => g.id === active).failover = policy }, '已更新 pool/' + active + ' 的故障切换设置')
+    }
+  }
+
   function renderIndex () {
     const rows = groups().filter(g => matches([g.name, g.id ? 'pool/' + g.id : 'pool/auto',
       ...g.models.flatMap(id => [id, modelsData.find(m => m.id === id)?.display_name])].join(' '), indexSearch.value))
@@ -53,15 +122,17 @@ function createPoolEditor () {
     $('pool-members').innerHTML = `
       <div class="pool-line">
         <div class="pool-model-info"><h2>${esc(group.name)}</h2>
-          <small>${ids.length} / 12 个模型 · ${ids.filter(supportsNativeResponses).length} 个支持 Responses</small></div>
-        <button class="button primary" data-action="add" ${ids.length >= 12 ? 'disabled' : ''}>${ids.length >= 12 ? '分组已满' : '＋ 添加模型'}</button>
+          <small>${ids.length} 个模型 · ${ids.filter(supportsNativeResponses).length} 个支持 Responses</small></div>
+        <button class="button primary" data-action="add">＋ 添加模型</button>
       </div>
       ${!active ? '<p class="hint">默认组使用全局入口 pool/auto。需要单独调用时，请新建分组。</p>' :
         `<div class="pool-line pool-manage">
           <div class="pool-route"><code>pool/${esc(active)}</code><button class="btn" data-action="copy">复制 ID</button></div>
           <div><button class="btn" data-action="rename">重命名</button>
           <button class="btn danger" data-action="delete">删除分组</button></div>
-        </div>`}
+        </div>
+        <div class="pool-line pool-policy"><span>${policySummary(group.failover)}</span>
+          <button class="btn" data-action="policy">故障切换</button></div>`}
       ${ids.length ? '<ol class="pool-items">'+rows.join('')+'</ol>' :
         '<div class="pool-blank"><strong>还没有模型</strong><p>点击「添加模型」搜索并勾选线路，可一次添加多个。</p><a class="text-link" href="#sources" id="pool-connect">还没接入模型？先连接来源 →</a></div>'}`
     if ($('pool-connect')) $('pool-connect').onclick = () => showSourceView('status')
@@ -76,19 +147,19 @@ function createPoolEditor () {
     $('source-pool-badge').textContent = count ? '已配置' : '待配置'
     $('source-pool-detail').textContent = count ? `${configured.length} 个分组 · ${count} 个模型` : '添加模型后可用 pool/auto 调用'
     $('pool-summary').textContent = count ? `通过全局入口调用 ${configured.length} 个非空分组中的 ${count} 个模型。` : '先向默认组添加模型，或创建自己的分组。'
-    $('pool-group-count').textContent = '自定义 ' + custom.length + ' / 8'
-    $('pool-create').disabled = custom.length >= 8 || saving
+    $('pool-group-count').textContent = '自定义 ' + custom.length + ' 个'
+    $('pool-create').disabled = saving
     $('source-pool-strategy').value = strategy
     $('source-pool-adaptive').checked = Boolean(adaptive)
     $('source-pool-adaptive').disabled = $('source-pool-strategy').disabled = saving
     $('pool-mode').textContent = (strategy === 'priority' ? '默认组优先' : '分组轮换') + (adaptive ? ' · 可用性优先' : '')
-    $('source-pool-last').textContent = last ? '上次路由 · ' + (protocolNames[last.protocol] || '') + ' · ' + (last.model || '未找到可用模型') + ' · 尝试 ' + last.attempts + ' 次 · ' + new Date(last.at).toLocaleTimeString('zh-CN') : '暂无路由记录'
+    $('source-pool-last').textContent = last ? '上次路由 · ' + (last.routeId ? 'pool/' + last.routeId + ' · ' : '') + (protocolNames[last.protocol] || '') + ' · ' + (last.model || last.reason || '未找到可用模型') + ' · 尝试 ' + last.attempts + ' 次 · ' + new Date(last.at).toLocaleTimeString('zh-CN') : '暂无路由记录'
     renderIndex()
     renderMembers()
     if (dialog.open && !saving) indexChoices()
   }
   async function load (poll = false) {
-    if (saving || dialog.open) return
+    if (saving || dialog.open || policyDialog.open) return
     const request = ++generation
     try {
       const data = await json('/admin/source-pool')
@@ -112,21 +183,27 @@ function createPoolEditor () {
     generation++
     $('pool').inert = true
     $('picker-form').inert = true
+    $('failover-form').inert = true
     try {
       const result = await json('/admin/source-pool', {method:'POST', body:JSON.stringify({models,groups,strategy,adaptive})})
       sourcePool = {...result, last:sourcePool.last}
+      if (policyDialog.open) policyDialog.close()
       if (dialog.open) dialog.close()
       if (select !== active) indexSearch.value = ''
       active = select
       toast(message)
       loadModels()
     } catch (e) {
-      if (dialog.open) error(e.message)
+      if (policyDialog.open) {
+        $('failover-error').textContent = e.message
+        $('failover-error').hidden = false
+      } else if (dialog.open) error(e.message)
       else notice(e.message, true)
     } finally {
       saving = false
       $('pool').inert = false
       $('picker-form').inert = false
+      $('failover-form').inert = false
       render()
       renderModels()
     }
@@ -157,28 +234,21 @@ function createPoolEditor () {
   function updateCount () {
     const count = picked.size
     const base = existing().length
-    const room = 12 - base - count
-    const pending = available().length
     $('picker-count').textContent = `${filtered.length} 条线路`
-    $('picker-status').textContent = (base ? `组内 ${base} · ` : '') + `已选 ${count} · 还可选 ${room}`
+    $('picker-status').textContent = (base ? `组内 ${base} · ` : '') + `已选 ${count} 项`
     $('picker-clear').disabled = !count
-    $('picker-all').disabled = !room || !pending
-    $('picker-all').textContent = pending > room && room ? '选前 ' + room + ' 项' : '全选结果'
+    $('picker-all').disabled = !available().length
     $('picker-submit').textContent = creating() ? (count ? `创建并加入 ${count} 项` : '创建空分组') : (count ? `添加 ${count} 个模型` : '添加模型')
     $('picker-submit').disabled = !creating() && !count
-    const members = new Set(existing())
-    for (const box of $('picker-list').querySelectorAll('input')) {
-      box.disabled = members.has(box.value) || !room && !box.checked
-    }
   }
   function renderList () {
-    const members = existing()
+    const members = new Set(existing())
     const source = $('picker-source').value
     filtered = choices.filter(row => (!source || source === row.source) && matches(row.index, query.value) &&
       (!$('picker-only').checked || picked.has(row.id)))
     $('picker-list').innerHTML = filtered.map(({id,name,source}) => {
-      const added = members.includes(id)
-      return `<label class="picker-row"><input type="checkbox" value="${esc(id)}" ${added || picked.has(id) ? 'checked' : ''}>
+      const added = members.has(id)
+      return `<label class="picker-row"><input type="checkbox" value="${esc(id)}" ${added ? 'checked disabled' : picked.has(id) ? 'checked' : ''}>
         <span class="pool-model-info"><strong>${esc(name)}</strong><small>${esc(id)}</small></span>
         <span class="picker-origin">${added ? '已在组内' : esc(source)}</span></label>`
     }).join('') || '<div class="pool-blank">' + (!choices.length ? '没有可选模型，请先在「来源与账号」连接模型。' :
@@ -197,11 +267,12 @@ function createPoolEditor () {
     error('')
     picked.clear()
     const list = groups()
-    target.innerHTML = list.map(g => option(g.id,g.name + (g.id ? ' · pool/' + g.id : '') + '（' + g.models.length + '/12）')).join('') +
-      (sourcePool.groups.length < 8 ? option('@new','＋ 新建分组') : '')
+    creatingPolicy = defaults
+    $('picker-policy-summary').textContent = policySummary(creatingPolicy)
+    target.innerHTML = list.map(g => option(g.id,g.name + (g.id ? ' · pool/' + g.id : '') + '（' + g.models.length + '）')).join('') +
+      option('@new','＋ 新建分组')
     if (model) {
-      const first = list.find(g => g.models.length < 12 && !g.models.includes(model))
-      if (!first && list.length >= 9) return notice('没有可加入的分组，请检查已有成员和容量。', true)
+      const first = list.find(g => !g.models.includes(model))
       id = first?.id ?? '@new'
       picked.add(model)
     }
@@ -226,10 +297,6 @@ function createPoolEditor () {
     if (picked.size && !remaining.length) {
       target.value = target.dataset.previous
       return error('所选模型都已在目标分组中，请选择其他分组。')
-    }
-    if (remaining.length + existing().length > 12) {
-      target.value = target.dataset.previous
-      return error('目标分组容量不足，请减少已选模型。')
     }
     target.dataset.previous = target.value
     for (const id of existing()) picked.delete(id)
@@ -259,7 +326,7 @@ function createPoolEditor () {
   }
   $('picker-clear').onclick = () => { picked.clear(); $('picker-only').checked = false; renderList() }
   $('picker-all').onclick = () => {
-    available().slice(0, 12 - existing().length - picked.size).forEach(row => picked.add(row.id))
+    available().forEach(row => picked.add(row.id))
     renderList()
   }
   $('picker-form').onsubmit = e => {
@@ -277,7 +344,7 @@ function createPoolEditor () {
     if ([...picked].some(key => !choices.some(m => m.id === key))) return error('模型目录已变化，请清空后重新选择。')
     const adding = creating()
     save(draft => {
-      if (adding) draft.groups.push({id,name,models:[...picked]})
+      if (adding) draft.groups.push({id,name,models:[...picked],failover:creatingPolicy})
       else memberIds(draft,id).push(...picked)
     }, adding ? `已创建「${name}」，共 ${picked.size} 个模型` : `已将 ${picked.size} 个模型加入「${name}」`, id)
   }
@@ -299,6 +366,7 @@ function createPoolEditor () {
     const {action,index} = button.dataset
     const {name,id} = current(active)
     if (action === 'add') return open(id)
+    if (action === 'policy') return editPolicy()
     if (action === 'copy') return copyText('pool/' + id,'分组模型 ID 已复制')
     if (action === 'rename') {
       const next = (await editValue('分组名称', name))?.trim()

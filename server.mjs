@@ -1154,14 +1154,15 @@ const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => {
 async function proxySourcePool (req, body, res, protocol = 'chat') {
   if (!/^pool\/[a-z][a-z0-9-]*$/.test(body.model)) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '未知的模型池 ID。' } }); return }
   const settings = readSourcePool()
-  if (![...settings.models, ...settings.groups.flatMap(group => group.models || [])].length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在总览页配置多来源模型池。' } }); return }
+  if (![...settings.models, ...settings.groups.flatMap(group => group.models || [])].length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在「模型池」中添加模型。' } }); return }
   const controller = new AbortController()
   res.on('close', () => { if (!res.writableEnded) controller.abort() })
   try {
     const poolId = body.model.slice(5)
     const members = poolId === 'auto' ? [...settings.models, ...settings.groups.flatMap(g => g.models)] : settings.groups.find(g => g.id === poolId)?.models || []
     await connected.ensure(members.filter(isPlatform))
-    const { response, model } = await sourcePoolRouter.groups(settings, body.model.slice(5), { body, key: apiKeyFromRequest(req), protocol, trace: res.trace, adaptive: settings.adaptive, version: req.headers['anthropic-version'] }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
+    const { response, model, attempts } = await sourcePoolRouter.groups(settings, poolId, { body, key: apiKeyFromRequest(req), protocol, trace: res.trace, adaptive: settings.adaptive, version: req.headers['anthropic-version'] }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
+    res.setHeader('X-PrivateServe-Pool-Attempts', String(attempts))
     res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Local-Model-Gateway-Upstream': model })
     if (response.body) await pipeline(Readable.fromWeb(response.body), res)
     else res.end()
@@ -1868,6 +1869,18 @@ async function kbotCompletion (body, res, anthropic = false, requested = body.mo
   }
 }
 
+// Diagnostics have their own cursor, so testing a group never advances a client's next request.
+const testPoolRouter = createSourcePoolRouter(async model => {
+  try {
+    const result = await testUpstreamModel(model)
+    return { ok: true, result }
+  } catch (error) {
+    const status = Number(error.status || /^HTTP (\d{3})\b/.exec(error.message)?.[1])
+    if (!status) throw error
+    return { ok: false, status }
+  }
+})
+
 async function testUpstreamModel (modelId) {
   if (isPlatform(modelId)) return connected.test(modelId)
   if (modelId.startsWith('quwork/')) return quwork.test(modelId)
@@ -1883,16 +1896,8 @@ async function testUpstreamModel (modelId) {
   }
   if (modelId.startsWith('pool/')) {
     const settings = readSourcePool()
-    const groupId = modelId.slice(5)
-    const groups = normalizePoolGroups(settings.groups)
-    const selected = groupId === 'auto' ? [...settings.models, ...groups.flatMap(group => group.models)] : groups.find(group => group.id === groupId)?.models
-    if (!selected?.length) throw new Error('模型池分组尚未配置上游。')
-    const failures = []
-    for (const target of [...new Set(selected)]) {
-      try { return { ...await testUpstreamModel(target), model: modelId, upstream: target } }
-      catch (error) { failures.push(`${target}: ${error.message}`) }
-    }
-    throw new Error(`模型池所有上游均不可用：${failures.join('；')}`)
+    const { response, model, attempts } = await testPoolRouter.groups(settings, modelId.slice(5), { protocol: 'chat', adaptive: settings.adaptive })
+    return { ...response.result, model: modelId, upstream: model, attempts }
   }
   if (modelId.startsWith('amd/')) {
     const key = readAmdKey()
@@ -2249,7 +2254,7 @@ const server = http.createServer((req, res) => {
     if (route === '/admin/source-pool' && req.method === 'POST') {
       readBody(req).then(raw => {
         const input = JSON.parse(raw || '{}')
-        if (!Array.isArray(input.models) || input.models.length > 12 || !['priority', 'round-robin'].includes(input.strategy)) { writeJson(res, 400, { error: '请选择有效的模型和路由方式。' }); return }
+        if (!Array.isArray(input.models) || !['priority', 'round-robin'].includes(input.strategy)) { writeJson(res, 400, { error: '请选择有效的模型和路由方式。' }); return }
         const models = input.models.length ? normalizePoolModels(input.models) : []
         const groups = input.groups === undefined ? readSourcePool().groups : normalizePoolGroups(input.groups)
         const adaptive = input.adaptive === undefined ? readSourcePool().adaptive : input.adaptive === true
