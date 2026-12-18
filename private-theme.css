@@ -880,12 +880,22 @@ body dialog[id]::backdrop { background: light-dark(#14172552,#07070fb3); }
 .update-prompt strong { font-size: 14px; }
 #wb-login-status .btn { margin-left: 10px; min-height: 28px; }
 .update-prompt-close { top: 9px; right: 9px; }
-#feedback-stack { position: fixed; z-index: 80; bottom: 20px; left: 50%; transform: translateX(-50%);
-  width: min(410px,calc(100% - 24px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
-.feedback-item { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 9px 9px 9px 13px;
+#feedback-stack { position: fixed; z-index: 80; top: 9px; inset-inline: 0; margin-inline: auto;
+  width: max-content; max-width: min(360px,calc(100% - 24px)); display: grid; gap: 6px;
+  anchor-name: --feedback; pointer-events: none; }
+/* Keep the update actions reachable when the centered stack reaches the right column. */
+@media (max-width: 1480px) {
+  .update-prompt { top: max(65px, anchor(--feedback bottom, 55px) + 10px); }
+}
+.feedback-item { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 6px 8px 6px 12px;
   pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 11px; color: var(--ink);
   box-shadow: 0 6px 22px #1213211a, 0 1px 3px #1213210a; font-size: 12px; line-height: 1.6; }
-.feedback-item span { overflow-wrap: anywhere; max-height: calc(var(--screen-height,100vh) * .18); overflow: auto; }
+.feedback-item span { flex: 1; min-width: 0; overflow-wrap: anywhere; max-height: calc(var(--screen-height,100vh) * .18); overflow: auto; }
+@media (max-width: 1480px) {
+  #feedback-stack:has(~ .update-prompt:not([hidden])) .feedback-item span {
+    max-height: clamp(24px, calc((var(--screen-height,100vh) - 216px) / 3), calc(var(--screen-height,100vh) * .18));
+  }
+}
 .feedback-item i { display: grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 50%;
   font: 700 12px/1 system-ui; background: var(--ok-soft); color: var(--ok); }
 .feedback-item i::before { content: "✓"; }
@@ -910,7 +920,7 @@ body dialog[id]::backdrop { background: light-dark(#14172552,#07070fb3); }
   }
   .account-menu { --entry: translateY(-3px); }
   .update-prompt { --entry: translateY(-6px); }
-  .feedback-item { --entry: translateY(6px); }
+  .feedback-item { --entry: translateY(-6px); }
   dialog::backdrop { opacity: 0; transition: opacity .15s ease, display .16s allow-discrete, overlay .16s allow-discrete; }
   dialog[open]::backdrop { opacity: 1; }
   dialog[open], .account-menu:popover-open, .update-prompt:not([hidden]), .feedback-item:not(.leaving) { opacity: 1; transform: none; }
