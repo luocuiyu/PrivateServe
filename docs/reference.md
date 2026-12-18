@@ -118,7 +118,26 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 
 ## 更新
 
-桌面程序启动后自动检查更新。右上角的更新提示可以选择「立即更新」或「稍后」，也可按 Esc 收起。提示默认显示 12 秒，切换页面时收起，同一版本本次运行期间不再弹出。可随时进入「软件更新」手动检查、下载并重启安装。更新来源为 GitHub 仓库 `luocuiyu/PrivateServe` 的正式 Release。构建安装包使用 `npm run dist`。
+桌面程序启动后自动检查更新。右上角的更新提示可以选择「立即更新」或「稍后」，也可按 Esc 收起。提示默认显示 12 秒，切换页面时收起，同一版本本次运行期间不再弹出。可随时进入「软件更新」手动检查、下载并重启安装。更新渠道的选择会保存在当前 Windows 用户的应用数据目录。
+
+- **自动选择** 同时检查 GitHub 和 Gitee，优先采用版本较新的一方。同版本优先使用 Gitee，两边的安装包校验值不一致时停止更新。下载失败后在当前渠道重试一次，仅在另一个渠道提供同版本、同校验值的文件时切换。
+- **Gitee 国内源** 只访问 Gitee。程序验证更新清单签名，按序读取分片，在下载过程中合并并校验完整安装包。无需登录 Gitee。
+- **GitHub 官方源** 只使用 GitHub Releases。选择渠道后会立即重新检查。
+
+v0.16.1 及更早的正式安装包只内置 GitHub 更新。如无法访问 GitHub，请先从 [Gitee 发行版](https://gitee.com/luocuiyu/PrivateServe/releases) 手动下载带有新渠道选择功能的版本。下载所有编号分片，按发行说明合并后核对完整文件 SHA-256。仅下载源码压缩包无法安装桌面程序。
+
+### 同步发行版
+
+在 Windows 发布机上使用 PowerShell 7.4 或更高版本、GitHub CLI 和当前用户保存的发布密钥。先用 `npm run dist` 构建，在 GitHub 正式发布，再把同一提交和版本标签同步到 Gitee。请使用同一份构建产物，重新打包可能改变校验值。
+
+```powershell
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+./scripts/mirror-gitee.ps1 -Version $version -BuildDirectory release -Publish
+```
+
+省略 `-Publish` 只核对 GitHub 正式版并在本机生成分片和签名清单。发布时，脚本验证标签、上传预览版附件，逐个匿名下载并校验通过后再转为正式版。中断后可继续同一预览版，已发布的正式版不会被覆盖。脚本不会删除历史附件，发布前请确认仓库剩余容量。
+
+令牌和签名私钥保存在发布机的 `%LOCALAPPDATA%\PrivateServe-Release`，由 Windows 当前用户加密保护。客户端只带 `gitee-release.pub` 公钥。迁移发布机前请妥善备份签名密钥，单独复制加密文件到另一个账户无法恢复签名能力。清单签名用于验证镜像内容，与 Windows 安装包代码签名是两项独立检查。
 
 应用 ID 与 `%USERPROFILE%\.local-model-gateway\` 数据目录沿用旧版，以便升级后继续使用已有的本机 Key、账号和模型池配置。
 

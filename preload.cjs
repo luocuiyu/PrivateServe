@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('desktop', {
   ccInfo: () => ipcRenderer.invoke('cc-switch:info'),
   ccOpen: selection => ipcRenderer.invoke('cc-switch:open', selection),
   version: () => ipcRenderer.invoke('app:version'),
-  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  checkUpdate: source => ipcRenderer.invoke('update:check', source),
   currentUpdate: () => ipcRenderer.invoke('update:state'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),

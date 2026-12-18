@@ -1,10 +1,10 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, net } = require('electron')
 const { spawn } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const fs = require('node:fs')
 const http = require('node:http')
-const { autoUpdater } = require('electron-updater')
+const { autoUpdater, NsisUpdater } = require('electron-updater')
 
 const url = 'http://127.0.0.1:8780/'
 app.setAppUserModelId('local.luocuiyu.modelgateway')
@@ -144,7 +144,7 @@ function createWindow(startHidden = false) {
   window.webContents.on('render-process-gone', () => manager.hide())
   window.loadURL(url)
   window.webContents.once('did-finish-load', () => {
-    if (app.isPackaged) setTimeout(() => { checkForUpdates() }, 2000)
+    if (app.isPackaged) setTimeout(() => updates.check(), 2000)
   })
   // Keep the native container alive while CC restores its routing state.
   window.on('close', event => {
@@ -167,49 +167,30 @@ function createWindow(startHidden = false) {
   })
 }
 
-let updateState = { status: 'idle' }
-let checkPromise
-let downloadPromise
-function emitUpdate(state) {
-  updateState = state
-  if (!window || window.isDestroyed()) return
-  const fraction = state.total ? Math.max(0, Math.min(1, state.percent / 100)) : 2
-  window.setProgressBar(state.status === 'downloading' ? fraction : -1)
-  window.webContents.send('update-status', state)
-}
-function checkForUpdates() {
-  if (!app.isPackaged) return Promise.resolve({ status: 'development' })
-  if (downloadPromise || updateState.status === 'downloaded') return Promise.resolve(updateState)
-  if (checkPromise) return checkPromise
-  checkPromise = autoUpdater.checkForUpdates()
-    .then(() => updateState)
-    .catch(error => { emitUpdate({ status: 'error', message: error.message }); return updateState })
-    .finally(() => { checkPromise = undefined })
-  return checkPromise
-}
-autoUpdater.autoDownload = false
-autoUpdater.on('checking-for-update', () => emitUpdate({ status: 'checking' }))
-autoUpdater.on('update-available', info => emitUpdate({ status: 'available', version: info.version }))
-autoUpdater.on('update-not-available', () => emitUpdate({ status: 'latest' }))
-autoUpdater.on('download-progress', progress => emitUpdate({ status: 'downloading', percent: progress.percent, speed: progress.bytesPerSecond, transferred: progress.transferred, total: progress.total }))
-autoUpdater.on('update-downloaded', info => emitUpdate({ status: 'downloaded', version: info.version }))
-autoUpdater.on('error', error => emitUpdate({ status: 'error', message: error.message }))
-
-ipcMain.handle('update:check', checkForUpdates)
-ipcMain.handle('update:state', () => updateState)
-ipcMain.handle('update:download', () => {
-  if (downloadPromise) return downloadPromise
-  if (updateState.status !== 'available') return updateState
-  emitUpdate({ status: 'downloading' })
-  downloadPromise = Promise.resolve()
-    .then(() => autoUpdater.downloadUpdate())
-    .catch(error => emitUpdate({ status: 'error', message: error.message }))
-    .finally(() => { downloadPromise = undefined })
-    .then(() => updateState)
-  return downloadPromise
+const updates = require('./update-channels.cjs').createUpdates({
+  github: autoUpdater, gitee: new NsisUpdater(),
+  fetch: (url, options) => net.fetch(url, options),
+  current: app.getVersion(), packaged: app.isPackaged,
+  preference: path.join(app.getPath('userData'), 'update-source.txt'),
+  notify(state) {
+    if (!window || window.isDestroyed()) return
+    const fraction = state.total ? Math.max(0, Math.min(1, state.percent / 100)) : 2
+    window.setProgressBar(state.status === 'downloading' ? fraction : -1)
+    window.webContents.send('update-status', state)
+  }
 })
-ipcMain.handle('update:install', () => {
-  if (updateState.status === 'downloaded') quitTogether(true)
+ipcMain.handle('update:check', (event, source) => {
+  requireConsole(event)
+  return updates.check(source)
+})
+ipcMain.handle('update:state', () => updates.state())
+ipcMain.handle('update:download', event => {
+  requireConsole(event)
+  return updates.download()
+})
+ipcMain.handle('update:install', event => {
+  requireConsole(event)
+  if (updates.state().status === 'downloaded') quitTogether(true)
 })
 const manager = require('./cc-switch.cjs').register(app, ipcMain, () => window)
 ipcMain.handle('app:version', () => app.getVersion())
@@ -233,7 +214,7 @@ async function quitTogether(install = false) {
   exitPending = true
   await manager.stop()
   isQuitting = true
-  if (install) autoUpdater.quitAndInstall()
+  if (install) updates.install()
   else app.quit()
 }
 app.on('before-quit', event => {

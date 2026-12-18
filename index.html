@@ -338,8 +338,34 @@
 
     <section class="view" id="updates" aria-labelledby="updates-title" hidden>
       <div class="page-head"><div class="page-head-text"><p class="overline">应用 / 更新</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
-      <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="download-info" id="download-info" hidden><progress id="download-progress" max="100" aria-label="下载进度"></progress><div id="download-details"></div></div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
-      <a class="text-link release-link" href="https://github.com/luocuiyu/PrivateServe/releases/latest" target="_blank" rel="noopener">查看更新说明或手动下载安装包 ↗</a>
+      <section class="block update-panel" aria-labelledby="update-product-title">
+        <div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div>
+        <div class="version-line" id="version">正在读取版本…</div>
+        <div class="update-channel">
+          <label for="update-source">更新渠道</label>
+          <select id="update-source" aria-describedby="update-source-help" disabled>
+            <option value="auto">自动选择</option>
+            <option value="gitee">Gitee 国内源</option>
+            <option value="github">GitHub 官方源</option>
+          </select>
+          <span class="hint" id="update-source-help">比较两个渠道的正式版，同版本优先从 Gitee 下载。</span>
+        </div>
+        <div class="download-info" id="download-info" hidden>
+          <progress id="download-progress" max="100" aria-label="下载进度"></progress><div id="download-details"></div>
+        </div>
+        <div class="update-actions">
+          <span id="update-state" class="hint" role="status">等待检查更新</span>
+          <div class="page-actions">
+            <button class="button primary" id="check-update" type="button">检查更新</button>
+            <button class="button" id="download-update" type="button" hidden>下载更新</button>
+            <button class="button primary" id="install-update" type="button" hidden>重启安装</button>
+          </div>
+        </div>
+      </section>
+      <div class="update-links">
+        <a class="text-link release-link" href="https://gitee.com/luocuiyu/PrivateServe/releases" target="_blank" rel="noopener">Gitee 分片下载说明 ↗</a>
+        <a class="text-link release-link" href="https://github.com/luocuiyu/PrivateServe/releases/latest" target="_blank" rel="noopener">GitHub 完整安装包 ↗</a>
+      </div>
     </section>
 
     <section class="view settings-view" id="settings" aria-labelledby="settings-title" hidden>
@@ -2271,7 +2297,15 @@
     function updateState(value) {
       const downloading = value.status === 'downloading'
       const percent = Math.min(100, Math.max(0, value.percent || 0))
-      $('check-update').disabled = downloading || ['checking','downloaded'].includes(value.status)
+      const selector = $('update-source')
+      if (value.mode) selector.value = value.mode
+      selector.disabled = downloading || ['checking','downloaded','development'].includes(value.status)
+      $('check-update').disabled = selector.disabled
+      $('update-source-help').textContent = {
+        auto: '比较两个渠道的正式版，同版本优先从 Gitee 下载。',
+        gitee: '仅使用 Gitee。软件会自动合并分片并校验安装包。',
+        github: '仅使用 GitHub Releases 检查和下载更新。'
+      }[selector.value]
       $('download-update').hidden = value.status !== 'available'
       $('install-update').hidden = value.status !== 'downloaded'
       $('download-info').hidden = !downloading
@@ -2295,7 +2329,10 @@
         downloaded:`版本 ${value.version} 已下载，可以重启安装`, development:'开发环境不检查更新',
         error:`更新失败，请重新检查或手动下载。${value.message || ''}`
       }
-      $('update-state').textContent = words[value.status] || '等待检查更新'
+      const channel = {gitee:'Gitee', github:'GitHub'}[value.source]
+      const labels = [channel, value.fallback && '已切换渠道', value.retry && '正在重试',
+        words[value.status] || '等待检查更新', value.partial && '另一渠道暂不可用']
+      $('update-state').textContent = labels.filter(Boolean).join(' · ')
       if (value.status==='available' && location.hash!=='#updates') feedbackUI.showUpdate(value.version)
       else feedbackUI.hideUpdate(false)
     }
@@ -2306,9 +2343,11 @@
       })
       window.desktop.onUpdate(updateState)
       window.desktop.currentUpdate().then(updateState)
+      $('update-source').onchange = () => $('check-update').click()
       $('check-update').onclick=async()=>{
-        updateState({status:'checking'})
-        try{updateState(await window.desktop.checkUpdate())}
+        const mode = $('update-source').value
+        updateState({status:'checking',mode})
+        try{updateState(await window.desktop.checkUpdate(mode))}
         catch{updateState({status:'error',message:'无法检查更新，请稍后重试。'})}
       }
       const download=()=>feedbackUI.run($('download-update'),async()=>{

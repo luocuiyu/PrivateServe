@@ -31,6 +31,8 @@
       "!node_modules/@dptech-corp/bohr-cli-windows-amd64/**",
       "!node_modules/magpie-krowork/**",
       "main.cjs",
+      "update-channels.cjs",
+      "gitee-release.pub",
       "preload.cjs",
       "quwork-login.cjs",
       "quwork-authorization.cjs",

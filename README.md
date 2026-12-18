@@ -2,7 +2,7 @@
 
 PrivateServe 是 Windows 上的本机模型 API 网关。你可以把 WorkBuddy、QuWork、KroWork 等账号和已有的模型接口接到同一个地址，再让 Claude Code、Codex 等客户端通过它调用模型。
 
-**[下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest)**　·　[使用教程](#使用教程)　·　[常见问题](#常见问题)　·　[进阶参考](docs/reference.md)　·　[更新记录](https://github.com/luocuiyu/PrivateServe/releases)
+**[下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest)**　·　[Gitee 国内分片下载](https://gitee.com/luocuiyu/PrivateServe/releases)　·　[使用教程](#使用教程)　·　[常见问题](#常见问题)　·　[进阶参考](docs/reference.md)　·　[更新记录](https://github.com/luocuiyu/PrivateServe/releases)
 
 | 想做什么 | 在哪里操作 |
 | --- | --- |
@@ -22,6 +22,8 @@ PrivateServe 是 Windows 上的本机模型 API 网关。你可以把 WorkBuddy�
 ### 1. 安装并启动
 
 在[最新版本](https://github.com/luocuiyu/PrivateServe/releases/latest)的 **Assets** 中下载 `PrivateServe-版本号-Setup.exe`，运行后从开始菜单打开 PrivateServe。看到右上角显示「服务运行中」即可继续。使用内嵌 CC Switch 需要 Windows WebView2 运行环境。
+
+如果 GitHub 下载不稳定，可打开 [Gitee 发行版](https://gitee.com/luocuiyu/PrivateServe/releases)，按对应版本的说明合并全部安装包分片并核对 SHA-256。v0.16.1 及更早版本仅支持 GitHub 自动更新。带有「更新渠道」选项的版本可在「软件更新」中切换为 Gitee、GitHub 或自动选择，详见[更新说明](docs/reference.md#更新)。
 
 默认点击关闭按钮会最小化到托盘，网关继续运行。双击托盘图标可恢复窗口。需要随 Windows 启动时，在「界面设置 → 窗口与启动」打开「开机自动启动」。
 

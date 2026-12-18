@@ -407,6 +407,16 @@ select:focus, input:focus { border-color: #d780a8; }
 .update-panel h2 { color: var(--ink); font-size: 15px; }
 .update-panel .block-note { color: var(--ink-2); }
 .version-line { margin: 7px 0 16px; font-size: 26px; }
+.update-channel, .update-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.update-channel { margin-bottom: 18px; }
+.update-channel label { color: var(--ink); font-size: 13px; font-weight: 600; }
+.update-channel select { min-width: 144px; cursor: pointer; }
+.update-channel select:disabled { cursor: default; }
+.update-channel .hint { flex: 1 1 240px; margin: 0; line-height: 1.65; color: var(--ink-2); }
+.update-links { margin-top: 15px; }
+.update-links .release-link { margin: 0; }
+.update-actions .hint { min-width: 0; margin: 0; line-height: 1.6; }
+.update-panel progress { accent-color: var(--accent); }
 .update-actions { padding-top: 13px; border-top-color: #dda3bc; }
 .update-actions .hint { color: var(--ink-2); }
 .update-prompt { top: 85px; right: 24px; border-color: var(--rule); box-shadow: 0 14px 32px #5343542b; }
