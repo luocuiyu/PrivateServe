@@ -83,7 +83,27 @@ h2 { font-size: 16px; }
 .badge.warn, .badge.检测中 { background: var(--warn-soft); color: var(--warn); }
 .badge.error, .badge.不可用 { background: var(--bad-soft); color: var(--bad); }
 select, input:not([type="checkbox"]):not([type="file"]) { min-height: 34px; padding: 0 11px; border: 1px solid var(--rule); border-radius: 9px; background: var(--paper-2); color: var(--ink); font-size: 11px; }
-select:focus, input:focus { border-color: #d780a8; }
+input:focus { border-color: #d780a8; }
+/* Keep the chevron on the control so labels, dialogs and dynamic routes share it. */
+select:not([multiple]):not([size]) {
+  --arrow: var(--ink-2);
+  appearance: none;
+  padding-inline-end: 34px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  border-color: var(--rule-strong);
+  background-image:
+    linear-gradient(45deg, transparent 38%, var(--arrow) 40% 60%, transparent 62%),
+    linear-gradient(-45deg, transparent 38%, var(--arrow) 40% 60%, transparent 62%);
+  background-size: 7px 8px;
+  background-position: right 15px center, right 10px center;
+  background-repeat: no-repeat;
+}
+select:enabled:is(:hover,:focus) { --arrow: var(--accent-ink); border-color: var(--accent); }
+select:disabled { --arrow: var(--ink-3); cursor: default; }
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) { appearance: auto; background-image: none; padding-inline-end: 6px; }
+}
 
 /* Overview */
 .hero-head { position: relative; display: flex; align-items: center; min-height: 166px; margin: 0 0 14px; padding: 20px 24px; overflow: hidden; border: 1px solid #efdae4; border-radius: 14px; background: var(--paper-2); color: var(--ink); }
@@ -147,7 +167,7 @@ select:focus, input:focus { border-color: #d780a8; }
 #wb-login-status > div:not(:empty) { padding: 8px 12px; margin-top: 8px; border-radius: 7px; background: var(--paper); color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
 #wb-login-status .text-link { margin-left: 6px; text-decoration: underline; }
 .workbuddy-block .wb-region { margin-left: auto; }
-.workbuddy-block #wb-region { appearance: auto; background: var(--panel); padding: 0 8px; }
+.workbuddy-block #wb-region { background-color: var(--panel); padding-left: 8px; }
 @container workspace (max-width: 480px) {
   .wb-login-actions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   #wb-refresh { grid-column: 1 / -1; grid-row: 2; }
@@ -160,7 +180,7 @@ select:focus, input:focus { border-color: #d780a8; }
 .pool-adaptive input { accent-color: var(--accent-ink); }
 .usage-filters { display: grid; grid-template-columns: 1fr 1.5fr 2fr 1.25fr; gap: 12px; }
 .usage-filters label { display: grid; min-width: 0; gap: 6px; color: var(--ink-2); font-size: 12px; }
-.usage-filters select, #quwork-strategy { min-width: 0; max-width: 100%; padding: 7px 10px; font-size: 13px; color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
+.usage-filters select, #quwork-strategy { min-width: 0; max-width: 100%; padding-block: 7px; font-size: 13px; background-color: var(--panel); }
 .usage-filters select { width: 100%; }
 #usage .usage-metrics { grid-template-columns: repeat(6, minmax(0,1fr)); margin-bottom: 16px; }
 #usage .usage-metrics > div { padding: 12px; }
@@ -528,10 +548,7 @@ select:focus, input:focus { border-color: #d780a8; }
 }
 .settings-fields { display: grid; grid-template-columns: 2fr 3fr; gap: 18px; }
 .settings-fields > * { display: grid; gap: 7px; min-width: 0; }
-.settings-fields > label { position: relative; }
-.settings-fields > label::after { content: ""; position: absolute; bottom: 17px; right: 15px; width: 6px; height: 6px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
-.settings-fields select { appearance: none; width: 100%; min-height: 38px; padding: 0 32px 0 11px; border: 1px solid var(--rule-strong); background: var(--panel); font-size: 12px; font-weight: 400; cursor: pointer; }
-.settings-fields select:hover { border-color: var(--accent); }
+.settings-fields select { width: 100%; min-height: 38px; background-color: var(--panel); font-size: 12px; font-weight: 400; }
 .settings-fields .setting-choices span { padding: 0 4px; font-variant-numeric: tabular-nums; }
 .settings-preview { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 12px 16px; background: var(--paper); border-radius: 9px; }
 .settings-preview > span { font-size: 28px; font-weight: 600; color: var(--accent); }
@@ -688,7 +705,7 @@ a.dashboard-stat small { color: var(--accent-ink); }
 .cc-bar, .cc-tabs { display: flex; align-items: center; gap: 12px; }
 .cc-bar { margin-bottom: 15px; flex-wrap: wrap; }
 .cc-bar h1 { margin: 0; font-size: 19px; }
-.cc-tabs { padding: 3px; gap: 2px; background: #f1eaf0; border-radius: 10px; }
+.cc-tabs { padding: 3px; gap: 2px; background: light-dark(#f1eaf0,#34343e); border-radius: 10px; }
 .cc-tabs button { background: none; color: var(--ink-2); border: 0; border-radius: 8px; padding: 6px 14px; font-size: 12px; }
 .cc-tabs button[aria-pressed=true] { background: var(--panel); color: var(--accent-ink); box-shadow: 0 1px 4px #30283b18; font-weight: 600; }
 .cc-tabs button:hover { color: var(--accent); }
@@ -862,7 +879,7 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
 #live-requests .text-link { display: inline-block; margin-top: 10px; }
 .market-tools { margin-bottom: 12px; }
 .market-tools .choice { margin-left: auto; }
-.market-tools select, .route-select select { appearance: auto; background: var(--panel); border-color: var(--rule-strong); padding: 0 7px; cursor: pointer; }
+.market-tools select, .route-select select { background-color: var(--panel); padding-left: 8px; }
 .model-groups { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill,minmax(min(260px,100%),1fr)); }
 .model-groups .model-empty { grid-column: 1 / -1; }
 .model-groups[data-layout="list"] { grid-template-columns: minmax(0,1fr); }

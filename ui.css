@@ -179,7 +179,7 @@ h3 { margin-bottom: 0; font-size: 14px; font-weight: 600; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 select, input[type="search"], .key-form input, .key-dialog input { min-height: 36px; border: 1px solid var(--rule-strong); border-radius: var(--radius-1); background: var(--panel); color: var(--ink); font-size: 12px; }
-select { padding: 0 32px 0 12px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238C867A' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+select { padding: 0 12px; }
 
 .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 40px; max-width: 1080px; border: 1px solid var(--rule); border-radius: var(--radius-2); overflow: hidden; background: var(--rule); }
 .quick-link { display: flex; align-items: center; gap: 16px; padding: 20px 24px; background: var(--paper-2); transition: background .14s ease; }
@@ -476,7 +476,6 @@ h2 { font-size: 19px; }
 .pool-controls label { white-space: normal; }
 .route-panel .pool-model-select { flex: 1 1 300px; }
 select, input:not([type="checkbox"]):not([type="file"]) { min-height: 40px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: 9px; background-color: var(--panel); }
-select { padding-right: 32px; }
 .source-actions { margin-top: 18px; padding-top: 18px; }
 .kbot-usage span { border-radius: 9px; background: var(--paper-2); }
 .external-form { gap: 16px; }
