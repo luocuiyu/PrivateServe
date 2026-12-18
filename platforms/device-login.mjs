@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { problem } from './adapters.mjs'
-import { beginKroBrowser, validClient, verifyKroIdentity } from './krowork-login.mjs'
+import { beginKroApp, beginKroBrowser, kroAppClient, validClient, verifyKroIdentity } from './krowork-login.mjs'
 import { createKroPlugin } from './kro-plugin.mjs'
 
 const bundledClients = createRequire(import.meta.url)('./krowork-clients.json')
@@ -30,12 +30,13 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
       return { start: base + 'device/code', token: base + 'token', domains: [domain],
         client: 'mcode-public', scope: 'agent.default', audience: 'agent-backend' }
     }
-    if (id === 'krowork' && region === 'cn') {
-      const domain = 'krowork.com'
+    if (id === 'krowork' && (region === 'cn' || global)) {
+      const domain = global ? 'kro.work' : 'krowork.com'
       const issuer = 'https://auth.' + domain + '/realms/krow'
       const base = issuer + '/protocol/openid-connect/'
-      const client = env.PRIVATESERVE_KROWORK_CN_CLIENT_ID
-      return { base, issuer, browserClient: env.PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID || clients.cn,
+      const prefix = global ? 'PRIVATESERVE_KROWORK_GLOBAL_' : 'PRIVATESERVE_KROWORK_CN_'
+      const client = env[prefix + 'CLIENT_ID']
+      return { base, issuer, browserClient: env[prefix + 'BROWSER_CLIENT_ID'] || clients[region],
         start: base + 'auth/device', token: base + 'token', profile: base + 'userinfo',
         client, scope: 'openid profile', domains: [domain] }
     }
@@ -53,8 +54,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     if (id === 'krowork') {
       const device = valid(p.client)
       const browserReady = validClient(p.browserClient || savedClient)
-      return { browser: true, browserReady, device,
-        method: browserReady ? '浏览器授权' : '浏览器授权 · 首次登录将尝试向 KroWork 注册本机客户端' }
+      return { browser: true, browserReady, device, appLogin: true, method: '浏览器登录' }
     }
     return { method: '设备码登录' }
   }
@@ -83,6 +83,7 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     const p = provider(id, region)
     if (!p) throw problem(400, '该地区暂不支持账号登录。')
     if (id === 'krowork' && browser) {
+      if (browser.appLogin) return beginKroApp(p, region, now)
       const client = browser.client || p.browserClient || browser.savedClient ||
         await browser.register?.(p, region, browser.port)
       return beginKroBrowser(p, region, client, browser.port, now)
@@ -171,7 +172,10 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
       const p = provider(id, region)
       if (!valid(data.id_token)) throw invalid()
       const claims = browserClient && await verifyKroIdentity(call, p, data.id_token, browserClient, nonce, now)
-      info = await call(p.profile, null, false, { Authorization: 'Bearer ' + config.key })
+      // The native login requests only openid. Use the verified ID token,
+      // without assuming the account granted profile or userinfo access.
+      info = browserClient === kroAppClient ? claims :
+        await call(p.profile, null, false, { Authorization: 'Bearer ' + config.key })
       subject = info.sub
       if (claims) {
         if (claims.sub !== subject) throw invalid()
@@ -226,7 +230,8 @@ export function deviceLogin (request = fetch, env = process.env, now = Date.now,
     if (!p) throw problem(400, '该地区暂不支持续期。')
     const client = account.browserClient || p?.client
     if (!account.refresh || !client) throw problem(401, '此账号需要重新登录。')
-    const fields = { grant_type: 'refresh_token', client_id: client, refresh_token: account.refresh, scope: p.scope }
+    const fields = { grant_type: 'refresh_token', client_id: client, refresh_token: account.refresh,
+      scope: id === 'krowork' && client === kroAppClient ? 'openid' : p.scope }
     if (p.audience) fields.audience = p.audience
     return exchange(id, region, await call(p.token, fields), account)
   }

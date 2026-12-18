@@ -1990,7 +1990,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`)
   const route = url.pathname.replace(/\/+$/, '') || '/'
 
-  const kro = url.pathname === '/oauth/krowork/cn/callback'
+  const kro = /^\/oauth\/krowork\/(cn|global)\/callback$/.exec(url.pathname)
   if (kro || route === '/oauth/krowork/result') {
     const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Content-Type': 'text/plain; charset=utf-8' }
@@ -1999,7 +1999,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(403, headers).end('仅限本机授权。')
     } else if (!kro) {
       res.writeHead(200, headers).end('PrivateServe 已收到 KroWork 授权结果。请返回应用查看登录状态，可以关闭此页。')
-    } else if (connected.accounts.kroCallback('cn', url.searchParams)) {
+    } else if (connected.accounts.kroCallback(kro[1], url.searchParams)) {
       res.writeHead(303, { ...headers, Location: '/oauth/krowork/result' }).end()
     } else {
       res.writeHead(400, headers).end('本次授权已结束或与当前登录不匹配。请返回 PrivateServe 重新登录。')

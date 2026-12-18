@@ -2,10 +2,10 @@ import { randomUUID, createHash } from 'node:crypto'
 import path from 'node:path'
 import { createVault } from '../quwork-adapter/vault.mjs'
 import { deviceLogin } from './device-login.mjs'
-import { kroRegistration } from './krowork-login.mjs'
+import { kroAppClient, kroRegistration } from './krowork-login.mjs'
 import { dailyActions, kroDaily } from './daily-credits.mjs'
 import { createBohr } from './bohrium.mjs'
-import { adapter, isPausedKro, platforms, problem, validateConfig } from './adapters.mjs'
+import { adapter, platforms, problem, validateConfig } from './adapters.mjs'
 
 const groups = Object.entries(platforms).flatMap(([id, p]) =>
   (p.international ? ['cn', 'global'] : ['cn']).map(region => ({
@@ -38,15 +38,15 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
   const register = kroRegistration(request, region => createVault(path.join(dir, 'krowork-client-' + region)))
   const adapterFor = config => config.mode === 'cli' ? bohr.client(config) : adapter(config, request)
   let records = [], rotation = [], locked = false
-  const paused = []
   const runtime = new Map(), sessions = new Map(), cursors = new Map()
   const checkin = dailyActions()
   const ready = vault.load().then(saved => {
     if (!saved) return
     for (const account of saved.records) {
-      if (isPausedKro(account.config)) {
-        paused.push(account)
-        continue
+      // Show pre-suspension records, but don't contact the international
+      // service until the user explicitly enables them or signs in again.
+      if (inGroup(account, 'krowork-global') && !account.regionalLogin) {
+        Object.assign(account, { enabled: false, fixed: false, regionalLogin: true })
       }
       if (account.config.mode === 'cli') {
         bohr.validate(account.config)
@@ -55,7 +55,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
       if (account.config.mode !== 'direct' || !groups.some(g => inGroup(account, g.source))) throw new Error()
       validateConfig(account.config)
     }
-    records = saved.records.filter(account => !isPausedKro(account.config))
+    records = saved.records
     rotation = saved.rotation
   }).catch(() => { locked = true })
   let tail = ready
@@ -63,7 +63,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     const task = tail.then(async () => {
       const state = { records: records.map(a => ({ ...a })), rotation: [...rotation] }
       change(state)
-      if (state.records.length || paused.length) await vault.save({ ...state, records: [...state.records, ...paused] })
+      if (state.records.length) await vault.save(state)
       else await vault.clear()
       records = state.records
       rotation = state.rotation
@@ -128,12 +128,12 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
   }
 
   function savedClient (group) {
-    return records.findLast(a => a.browserClient && inGroup(a, group.source))?.browserClient
+    return records.findLast(a => a.browserClient && a.browserClient !== kroAppClient && inGroup(a, group.source))?.browserClient
   }
 
   function kroCallback (region, query) {
     for (const flow of sessions.values()) {
-      if (flow.id === 'krowork' && flow.region === region && flow.accept?.(query)) return true
+      if (flow.id === 'krowork' && !flow.loopback && flow.region === region && flow.accept?.(query)) return true
     }
     return false
   }
@@ -167,8 +167,8 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     const auth = provider(group)
     if (action === 'begin') {
       if (sessions.size >= 4) throw problem(409, '请先完成或取消已有登录。')
-      const browser = group.id === 'krowork' && input.method === 'browser'
-        ? { port, client: input.clientId, savedClient: savedClient(group), register } : undefined
+      const browser = group.id === 'krowork' && ['browser', 'app'].includes(input.method)
+        ? { appLogin: input.method === 'app', port, client: input.clientId, savedClient: savedClient(group), register } : undefined
       const flow = desktop ? auth.beginDesktop() : await auth.begin(group.id, group.region, input.startUrl, browser)
       if (sessions.size >= 4) {
         await flow.cancel?.()
@@ -196,6 +196,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
       const result = desktop ? await flow.submit(input.data) : await auth.poll(flow, choice)
       if (!result.grant) return result
       const grant = result.grant
+      if (group.source === 'krowork-global') grant.regionalLogin = true
       const uid = group.source + '-' + createHash('sha256').update(grant.subject).digest('hex').slice(0, 12)
       const rows = await adapterFor(grant.config).discover()
       clearTimeout(flow.timer)

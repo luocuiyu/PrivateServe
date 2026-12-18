@@ -472,7 +472,7 @@
 <dialog id="kro-dialog" aria-labelledby="kro-heading">
   <form method="dialog">
     <h2 id="kro-heading">配置 KroWork 浏览器登录</h2>
-    <p class="hint">普通用户可直接点击“登录”。以下设置供已获 KroWork 授权的应用维护者使用，需登记本机回调地址并启用 PKCE（S256）。<a href="https://krowork.com/docs/support" target="_blank" rel="noopener noreferrer">联系 KroWork 支持 ↗</a></p>
+    <p class="hint">普通用户可直接选择「浏览器登录」。仅在使用自有应用 ID 时配置此处，需登记下方回调地址并启用 PKCE（S256）。</p>
     <label for="kro-redirect">本机回调地址</label>
     <div class="row"><input id="kro-redirect" readonly><button class="button" type="button" id="kro-copy">复制</button></div>
     <label for="kro-client">应用 ID（Client ID）</label>
@@ -1376,12 +1376,13 @@
             (problem?'<div class="platform-error" role="status">'+escapeHtml(problem)+'</div>':'')+'</article>'
         }).join('')
         return '<section class="direct-group" data-source="'+g.source+'"><header><div><h3>'+escapeHtml(g.name)+'</h3><small>'+
-          escapeHtml(supportsKroSignin(g)?'手机验证码 · 邮箱密码':g.method||g.reason)+(enabled.length?' · '+enabled.length+' 个已启用':'')+'</small></div><div class="source-actions">'+
+          escapeHtml(g.appLogin?(g.region==='global'?'auth.kro.work':'auth.krowork.com'):g.method||g.reason)+(enabled.length?' · '+enabled.length+' 个已启用':'')+'</small></div><div class="source-actions">'+
           (enabled.length>1&&!g.rotating?button('rotate','开启轮换'):'')+(enabled.length?button('models','查看模型')+button('refresh','刷新全部'):'')+
           (g.browser?button('kro-config','高级设置'):'')+
-          (supportsKroSignin(g)&&g.browserReady?button('browser','浏览器授权'):'')+
+          (g.browserReady?button('browser','自定义授权'):'')+
           (g.device?button('device','设备码登录'):'')+
-          (g.method?button('begin',g.accounts.length?'添加账号':'登录','button '+(g.accounts.length?'':'primary')):'')+
+          (supportsKroSignin(g)?button('kro-password','短信 / 邮箱'):'')+
+          (g.method?button('begin',g.appLogin?'浏览器登录':g.accounts.length?'添加账号':'登录',g.appLogin||!g.accounts.length?'button primary':'button'):'')+
           '</div></header>'+(rows?'<div class="source-accounts"><div class="account-columns" aria-hidden="true"><span>账号</span><span>'+(bohr?'光子余额':'剩余积分')+'</span><span>状态</span><span>操作</span></div>'+rows+'</div>':'')+'</section>'
       }).join('')
       const reasons=new Map()
@@ -1571,14 +1572,14 @@
       dialog.showModal()
       $('kro-client').focus()
     }
-    async function beginLogin(group,browser=group.browser,clientId){
+    async function beginLogin(group,browser=group.browser,clientId,appLogin=false){
       const startUrl=group.portal?await editValue('华为云 IAM 身份中心用户门户地址'):''
       if(group.portal&&!startUrl)return
       const flow=loginFlow={request:{source:group.source}}
       $('device-heading').textContent='登录 '+group.name
       $('device-roles').replaceChildren()
       $('device-status').textContent=browser?
-        (clientId||group.browserReady?'正在准备浏览器授权…':'正在向 KroWork 确认本机登录资格…'):'正在获取设备码…'
+        (appLogin?'正在准备本机回调…':clientId||group.browserReady?'正在准备浏览器授权…':'正在向 KroWork 确认本机登录资格…'):'正在获取设备码…'
       $('device-verify').hidden=true
       loginDialog.showModal()
       try{
@@ -1589,10 +1590,11 @@
             flow.waitingTab.document.body.textContent='正在打开 KroWork 授权页…'
           }
         }
-        const data=await accountRequest({...flow.request,action:'begin',startUrl,method:browser?'browser':undefined,clientId})
+        const data=await accountRequest({...flow.request,action:'begin',startUrl,method:appLogin?'app':browser?'browser':undefined,clientId})
         if(loginFlow!==flow||!loginDialog.open){await accountRequest({...flow.request,action:'cancel',session:data.session});return}
         flow.session=data.session
-        $('device-status').textContent=data.browser?
+        $('device-status').textContent=appLogin?
+          '请在 '+new URL(data.url).hostname+' 登录。此兼容模式使用 KroWork 桌面客户端的公开标识，授权结果将返回 PrivateServe。请保持此窗口打开。':data.browser?
           '请在 KroWork 官方页面登录并确认授权。保持此窗口打开，完成后将自动获取模型和积分。':group.id==='bohrium'?
           '打开玻尔授权页，核对设备码后确认。登录状态由官方 CLI 单独保存。对话消耗光子，完整回复生成后一次返回。':
           '打开授权页，核对设备码后确认登录。授权成功后自动获取模型和积分。'
@@ -1621,7 +1623,8 @@
       if(action==='kro-config')return configureKro(group)
       if(action==='device')return beginLogin(group,false)
       if(action==='browser')return beginLogin(group,true)
-      if(action==='begin'&&supportsKroSignin(group))return showKro(true)
+      if(action==='kro-password'&&supportsKroSignin(group))return showKro(true)
+      if(action==='begin'&&group.appLogin)return beginLogin(group,true,undefined,true)
       if(action==='begin')return beginLogin(group)
       if(action==='models'){$('model-search').value='';switchSource(source);location.hash='#models';return}
       const uid=button.closest('[data-uid]')?.dataset.uid
@@ -1655,7 +1658,7 @@
       {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型'},
       ...Object.entries({bohrium:'玻尔',krowork:'KroWork',astudio:'讯飞星辰',minimax:'MiniMax Code',raccoon:'小浣熊',codearts:'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'旧版配置'})),
       {id:'bohrium-cn',name:'玻尔 Bohrium',platform:true,detail:'CLI 账号池 · 文本对话 · 完整回复后返回'},
-      ...Object.entries({'minimax-cn':'MiniMax Code 国内版','minimax-global':'MiniMax Code 国际版','krowork-cn':'KroWork 国内版','codearts-cn':'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'账号池'})),
+      ...Object.entries({'minimax-cn':'MiniMax Code 国内版','minimax-global':'MiniMax Code 国际版','krowork-cn':'KroWork 国内版','krowork-global':'KroWork 国际版','codearts-cn':'华为 CodeArts'}).map(([id,name])=>({id,name,platform:true,detail:'账号池'})),
       {id:'amd',name:'AMD Radeon',detail:'公开免费模型 · 需 AMD Key'},
       {id:'external',name:'扩展上游',detail:'OpenAI 兼容来源 · 可单独调用'},
       {id:'pool',name:'多来源模型池',detail:'自定义分组 · 组内轮询 · 失败换源'}

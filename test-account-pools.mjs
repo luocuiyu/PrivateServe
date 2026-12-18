@@ -143,7 +143,7 @@ test('account errors use current balances only, respect rotation and retain the 
   }
 })
 
-test('paused KroWork accounts stay in storage without being listed, refreshed or routed', async () => {
+test('existing KroWork international accounts reappear disabled without network access or legacy key routing', async () => {
   const paused = { id: 'krowork', region: 'global', mode: 'direct', key: 'old', userId: 'user', deviceId: 'device' }
   const source = 'krowork-global'
   const inactive = { uid: 'old', enabled: true, config: paused }
@@ -154,14 +154,17 @@ test('paused KroWork accounts stay in storage without being listed, refreshed or
   const pools = createAccountPools('', offline, storage)
   const status = await pools.status()
   assert.equal(status.locked, false)
-  assert.equal(status.groups.some(g => g.source === source), false)
+  const global = status.groups.find(g => g.source === source)
+  assert.equal(global.appLogin, true)
+  assert.equal(global.accounts[0].enabled, false)
+  assert.equal(global.accounts[0].fixed, false)
   assert.equal(status.groups.some(g => g.source === 'minimax-global'), true)
   assert.equal(status.groups.find(g => g.source === 'krowork-cn').accounts.length, 1)
   await assert.rejects(pools.manage({ source, action: 'begin' }), { status: 400 })
   await pools.manage({ source: 'krowork-cn', uid: 'domestic', action: 'rename', name: '国内账号' })
   assert.equal(storage.saved.records.find(a => a.uid === 'domestic').name, '国内账号')
   await pools.manage({ source: 'krowork-cn', uid: 'domestic', action: 'remove' })
-  assert.deepEqual(storage.saved.records, [inactive])
+  assert.deepEqual(storage.saved.records, [{ ...inactive, enabled: false, fixed: false, regionalLogin: true }])
   const legacy = vault()
   await legacy.save([paused])
   const registry = createPlatforms('', offline, legacy, pools)

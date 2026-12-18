@@ -26,7 +26,7 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 
 ## v0.14.0
 
-- Windows 桌面版新增 KroWork 国内版短信验证码和邮箱密码登录。国际版暂不开放，已有账号记录保留。
+- Windows 桌面版新增 KroWork 国内版短信验证码和邮箱密码登录。此版本暂停国际版接入并保留已有账号记录。
 - 模型测试失败时区分计费限制、授权失效和网络问题，提供账号余额信息。
 - 优化「界面设置」，默认关闭窗口时最小化到托盘。新增开机自动启动开关，默认关闭。
 
@@ -38,29 +38,32 @@ PrivateServe 是运行在 Windows 本机的模型 API 网关。为 CLI 配置一
 | --- | --- | --- |
 | 玻尔 Bohrium | Windows x64 版内置官方 CLI 3.1.0，使用[设备码登录](https://bohrium-doc.dp.tech/docs/bohrctl/auth/) | `bohrium-cn/` |
 | MiniMax Code | 国内版和国际版分开登录，采用 [MCode 公共设备授权流程](https://github.com/MiniMax-AI/minimax-code/tree/main/packages/oauth-core) | `minimax-cn/`、`minimax-global/` |
-| KroWork 国内版 | Windows 桌面版支持手机号验证码或邮箱密码登录。网页端需浏览器授权或设备码登录 | `krowork-cn/` |
+| KroWork 国内版 | 浏览器登录，Windows 桌面版另支持短信验证码和邮箱密码登录 | `krowork-cn/` |
+| KroWork 国际版 | 浏览器登录，模型和积分独立于国内版 | `krowork-global/` |
 | 华为 CodeArts | 华北北京四的 [IAM 身份中心](https://support.huaweicloud.com/api-identitycenter/StartDeviceAuthorization.html) 用户门户。选择具有 CodeArts 权限的委托，临时授权到期后重新登录 | `codearts-cn/` |
 
 在账号旁直接查看和刷新积分。在「⋯」中指定、重命名、停用或移除账号。指定模式仅使用选中的账号，开启轮换后按模型和协议选择账号。限流或权限不足时不会换号重试。重新登录同一身份会更新授权并保留备注名。移除只清除本机记录。
 
 **KroWork 国内版账号登录**
 
-在 Windows 桌面应用的「来源与账号 → 更多账号 → KroWork 国内版」点击「登录」。选择中国大陆手机号，点击「发送验证码」并填写六位短信验证码，或切换到「邮箱密码」。无需安装 KroWork 或输入应用 ID。验证码发送间隔为 60 秒，登录窗口有效期从发起验证起算五分钟。
+在 Windows 桌面应用的「来源与账号 → 更多账号 → KroWork 国内版」点击「短信 / 邮箱」。选择中国大陆手机号，点击「发送验证码」并填写六位短信验证码，或切换到「邮箱密码」。无需安装 KroWork 或输入应用 ID。验证码发送间隔为 60 秒，登录窗口有效期从发起验证起算五分钟。
 
 此入口使用随安装包分发的非官方 [magpie-krowork 0.1.5](https://github.com/pigman18/magpie-krowork/tree/eb4b4dac50feb4a9fc35d851a6b595e664bba6ec) 登录插件（MIT）。请仅使用自己的账号。插件在本机向 KroWork 国内版验证身份。PrivateServe 不保存密码或短信验证码，登录凭据随账号加密保存。需要由桌面应用启动本机网关，独立运行的网页服务不接收这些登录信息。额外的人机验证和平台限制可能导致登录失败。此方式仅做过模拟测试，尚未验证真实账号。
 
 **KroWork 浏览器登录**
 
-在网页端点击「登录」，桌面端已配置应用 ID 时可选择「浏览器授权」。在 KroWork 官方页面完成确认。浏览器未自动打开时，可点击「在浏览器中授权」。保持 PrivateServe 授权窗口打开，五分钟内完成确认。网关收到回调后获取模型并查询积分，续期取决于上游签发的刷新令牌。
+在「来源与账号 → 更多账号」选择 KroWork 国内版或国际版，点击「浏览器登录」。确认浏览器中的域名为国内版 `auth.krowork.com` 或国际版 `auth.kro.work`，在授权页登录。若浏览器未自动打开，可点击「在浏览器中授权」。保持 PrivateServe 授权窗口打开，五分钟内完成确认。授权返回后，PrivateServe 校验身份、获取模型目录并查询余额。自动续期取决于上游是否签发刷新令牌。
 
-应用 ID 用于标识 PrivateServe。若没有预设或已保存的 ID，浏览器登录会尝试向 KroWork 授权服务注册本机公开客户端。实测因主机信任策略拒绝注册（HTTP 403）。当前仓库未预填应用 ID，受此限制的环境需由发布者配置。桌面端的手机和邮箱登录不触发客户端注册。
+这是非官方兼容功能，使用 KroWork 桌面客户端的公开标识 `krow-app` 和 PKCE S256。授权结果由本机 PrivateServe 接收，无需安装 KroWork 或手填 ID。两个地区共用临时回调 `http://127.0.0.1:17321/callback`，一次只能进行一个浏览器登录。若端口占用，请先完成或取消另一个登录。请勿粘贴或转发授权链接。已验证两地登录页可打开，登录后的流程使用模拟账号测试，实际授权和模型权限取决于上游。
+
+国内版与国际版使用独立的账号池和模型前缀。此前暂停的国际版账号默认停用，需手动启用或重新登录。每日领积分仍仅支持 KroWork 国内版。
 
 **发布者配置**
 
-- 在 [KroWork 支持](https://krowork.com/docs/support) 确认授权及模型访问权限。将获准随 PrivateServe 分发的公开客户端 ID 填入 `platforms/krowork-clients.json` 的 `cn` 字段后打包。仅填写公开标识，切勿包含密钥。普通用户无需填写。已有自定义客户端可通过「高级设置」单独授权。
+- 使用独立注册的应用时，在 [KroWork 支持](https://krowork.com/docs/support) 确认授权及模型访问权限。将获准随 PrivateServe 分发的公开客户端 ID 填入 `platforms/krowork-clients.json` 的 `cn` 或 `global` 字段后打包，点击「自定义授权」使用。仅填写公开标识，切勿包含密钥。也可通过「高级设置」单独授权。
 - 登记回调地址 `http://127.0.0.1:8780/oauth/krowork/cn/callback`，启用授权码流程、PKCE S256、RS256 身份令牌和 `openid profile` 权限。自定义端口时以「高级设置」显示的地址为准。
 
-也可在启动网关前设置 `PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID` 作为浏览器登录的默认应用 ID。`PRIVATESERVE_KROWORK_CN_CLIENT_ID` 仍用于设备码登录。两种登录方式可以同时配置。
+也可在启动网关前设置 `PRIVATESERVE_KROWORK_CN_BROWSER_CLIENT_ID` 作为自定义授权的默认应用 ID。`PRIVATESERVE_KROWORK_CN_CLIENT_ID` 仍用于设备码登录。国际版将变量中的 `CN` 改成 `GLOBAL`，自定义回调路径中的 `cn` 改成 `global`。两种登录方式可以同时配置。
 
 **玻尔使用说明**
 

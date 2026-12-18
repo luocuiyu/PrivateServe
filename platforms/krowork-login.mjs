@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
+import { createServer } from 'node:http'
 import { problem } from './adapters.mjs'
 
 const random = () => randomBytes(32).toString('base64url')
@@ -83,10 +84,57 @@ export function kroRegistration (request, getVault) {
   }
 }
 
+export const kroAppClient = 'krow-app'
+const appHost = '127.0.0.1:17321'
+
+// The public native client has a fixed loopback redirect. Listen only during a
+// login started here. Never reuse an authorization URL from another process.
+export async function beginKroApp (provider, region, now) {
+  const flow = browserFlow({ ...provider, scope: 'openid' }, region, kroAppClient, 'http://' + appHost + '/callback', now)
+  flow.loopback = true
+  const server = createServer({ headersTimeout: 5000, requestTimeout: 10000 }, (req, res) => {
+    const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', Connection: 'close',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'Content-Type': 'text/plain; charset=utf-8' }
+    if (req.method !== 'GET' || req.socket.remoteAddress !== '127.0.0.1' ||
+        req.headers.host !== appHost || !req.url.startsWith('/callback?')) {
+      res.writeHead(403, headers).end('仅限本机登录回调。')
+      return
+    }
+    if (!flow.accept(new URLSearchParams(req.url.slice('/callback?'.length)))) {
+      res.writeHead(400, headers).end('与本次 PrivateServe 登录不匹配，请返回原应用重试。')
+      return
+    }
+    const nonce = random()
+    headers['Content-Type'] = 'text/html; charset=utf-8'
+    headers['Content-Security-Policy'] += "; script-src 'nonce-" + nonce + "'"
+    const message = flow.denied ? '授权未完成，请返回 PrivateServe 重试。' : '已收到授权，请返回 PrivateServe 查看登录结果。可以关闭此页。'
+    res.writeHead(200, headers).end('<!doctype html><meta charset="utf-8"><title>PrivateServe · KroWork</title>' +
+      '<script nonce="' + nonce + '">history.replaceState(null,"","/")</script><p>' + message + '</p>')
+    server.close()
+  })
+  server.unref()
+  await new Promise((resolve, reject) => {
+    server.once('error', err => reject(err.code === 'EADDRINUSE'
+      ? problem(409, '登录端口 17321 正在使用。请先完成或取消其他 KroWork 登录，然后重试。')
+      : problem(502, '无法打开本机登录端口 17321，请检查本机网络设置。')))
+    server.listen({ host: '127.0.0.1', port: 17321, exclusive: true }, resolve)
+  })
+  flow.cancel = async () => {
+    flow.denied = true
+    server.close()
+    server.closeAllConnections()
+  }
+  return flow
+}
+
 // The port belongs to our listening server. Never use a redirect supplied by the UI.
 export function beginKroBrowser (provider, region, client, port, now) {
   if (!validClient(client)) throw problem(400, '请输入该地区获准使用浏览器授权的 KroWork 应用 ID。')
-  const redirect = callbackUrl(port, region)
+  if (client === kroAppClient) throw problem(400, '请直接点击「浏览器登录」，无需填写桌面客户端 ID。')
+  return browserFlow(provider, region, client, callbackUrl(port, region), now)
+}
+
+function browserFlow (provider, region, client, redirect, now) {
   const state = random(), nonce = random(), verifier = random()
   const expires = now() + 300000
   const params = new URLSearchParams({

@@ -1,13 +1,14 @@
 import path from 'node:path'
 import { createAccountPools, isAccountModel } from './account-pool.mjs'
 import { createVault } from '../quwork-adapter/vault.mjs'
-import { adapter, hasQuota, isPausedKro, platforms, problem, validateConfig } from './adapters.mjs'
+import { adapter, hasQuota, platforms, problem, validateConfig } from './adapters.mjs'
 
 const methods = ['chat', 'messages', 'responses']
 const idOf = model => String(model).split('/')[0]
-// Keep the retired prefix reserved so old requests cannot fall through to WorkBuddy.
+// Legacy platform keys have no regional prefix. Keep old international keys dormant.
+const legacyGlobalKro = record => record?.id === 'krowork' && record.region === 'global'
 export const isPlatform = model => isAccountModel(model) || (typeof model === 'string' && model.includes('/') &&
-  (model.startsWith('krowork-global/') || Object.hasOwn(platforms, idOf(model))))
+  Object.hasOwn(platforms, idOf(model)))
 
 export function createPlatforms (dir, request = fetch, vault = createVault(path.join(dir, 'platforms')), accounts = createAccountPools(dir, request)) {
   const entries = new Map()
@@ -16,7 +17,7 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
   let locked = false
   const ready = vault.load().then(saved => {
     for (const record of saved || []) {
-      if (isPausedKro(record)) {
+      if (legacyGlobalKro(record)) {
         paused.push(record)
         continue
       }
@@ -64,7 +65,7 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
       persistent: vault.persistent, locked,
       platforms: Object.entries(platforms).map(([id, { name, auth, fields, protocols, international }]) => {
         const item = entries.get(id)
-        return { id, name, auth, fields, protocols, international, configured: !!item, enabled: !!item?.enabled,
+        return { id, name, auth, fields, protocols, international: id !== 'krowork' && international, configured: !!item, enabled: !!item?.enabled,
           region: item?.config.region, mode: item?.config.mode, count: item?.rows.length || 0,
           updated: item?.updated, error: item?.error, quota: !!item && hasQuota(item.config) }
       })
@@ -82,6 +83,7 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
     pending.add(id)
     try {
       if (action === 'connect') {
+        if (legacyGlobalKro(input)) throw problem(400, '请使用 KroWork 国际版账号登录。')
         const next = { config: validateConfig(input), enabled: true, rows: [] }
         await discover(next, true)
         await commit(id, next)
@@ -141,7 +143,6 @@ export function createPlatforms (dir, request = fetch, vault = createVault(path.
   }
 
   async function resolve (model, onAccount) {
-    if (model.startsWith('krowork-global/')) throw problem(400, 'KroWork 国际版已暂停接入。')
     if (isAccountModel(model)) return accounts.resolve(model, onAccount)
     await ensurePlatforms([model])
     const { id, entry, row } = lookup(model)

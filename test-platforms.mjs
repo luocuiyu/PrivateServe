@@ -168,7 +168,18 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   key = (await (await call('/admin/keys', { name: 'test' })).json()).key.secret
   const accounts = '/admin/platforms/accounts'
   const kro = { source: 'krowork-cn', method: 'browser', clientId: 'app-cn', action: 'begin' }
-  assert.equal((await call(accounts, { ...kro, source: 'krowork-global' })).status, 400)
+  const global = await (await call(accounts, { ...kro, source: 'krowork-global', clientId: 'app-global' })).json()
+  const foreignLogin = new URL(global.url)
+  assert.equal(foreignLogin.hostname, 'auth.kro.work')
+  const international = new URL(foreignLogin.searchParams.get('redirect_uri'))
+  assert.equal(international.pathname, '/oauth/krowork/global/callback')
+  international.searchParams.set('state', foreignLogin.searchParams.get('state'))
+  international.searchParams.set('error', 'access_denied')
+  const wrongRegion = new URL(international)
+  wrongRegion.pathname = '/oauth/krowork/cn/callback'
+  assert.equal((await fetch(wrongRegion)).status, 400)
+  assert.equal((await fetch(international, { redirect: 'manual' })).status, 303)
+  assert.equal((await call(accounts, { source: 'krowork-global', action: 'poll', session: global.session })).status, 401)
   const auth = await (await call(accounts, kro)).json()
   const login = new URL(auth.url)
   assert.equal(login.hostname, 'auth.krowork.com')
