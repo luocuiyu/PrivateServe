@@ -123,6 +123,8 @@ const feedbackUI = (() => {
   const modals = new MutationObserver(sync)
   for (const dialog of document.querySelectorAll('dialog')) modals.observe(dialog, { attributes: true, attributeFilter: ['open'] })
   addEventListener('hashchange', () => {
+    // Completed actions from the previous page can cover the next page's controls.
+    for (const item of stack.querySelectorAll('[data-tone="status"]')) remove(item)
     for (const menu of document.querySelectorAll('.account-menu:popover-open')) menu.hidePopover()
     for (const dialog of document.querySelectorAll('dialog[open]:not(#key-dialog)')) dialog.close('cancel')
     if (!prompt.hidden) hideUpdate()
