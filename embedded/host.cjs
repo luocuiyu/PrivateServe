@@ -14,6 +14,8 @@ class Panel {
     this.socket = null
     this.ready = null
     this.stopping = false
+    this.theme = null
+    this.themeReady = false
   }
 
   status(state, message = '') {
@@ -60,14 +62,20 @@ class Panel {
             clearTimeout(timeout)
             server.close()
             this.socket = socket
+            this.themeReady = false
             this.layout(this.bounds)
             this.status('ready')
             resolve()
+          } else if (line === 'theme-ready' && this.socket === socket) {
+            // Older panels treat unknown messages as a request to hide.
+            this.themeReady = true
+            this.syncTheme()
           } else if (line === 'imported') this.ack?.()
         })
         socket.on('close', () => {
           if (this.socket !== socket) return
           this.socket = null
+          this.themeReady = false
           this.ack?.(Error('导入连接已断开'))
         })
       })
@@ -87,6 +95,19 @@ class Panel {
         })
       })
     })
+  }
+
+  setTheme(value) {
+    if (value !== 'light' && value !== 'dark') throw Error('无效的界面配色')
+    if (this.theme === value) return
+    this.theme = value
+    this.syncTheme()
+  }
+
+  syncTheme() {
+    if (this.theme && this.themeReady && this.socket && !this.socket.destroyed && !this.stopping) {
+      this.send({type:'theme', value:this.theme})
+    }
   }
 
   layout(rect) {

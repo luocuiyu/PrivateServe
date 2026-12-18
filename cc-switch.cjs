@@ -63,6 +63,7 @@ function register(app, ipcMain, getWindow) {
     return getPanel()
   }
   ipcMain.handle('cc-switch:info', () => ({clients,version}))
+  ipcMain.handle('cc-switch:theme', (event, value) => check(event).setTheme(value))
   ipcMain.handle('cc-switch:layout', async (event, rect) => {
     const host = check(event)
     if (rect && !['x','y','w','h'].every(k => Number.isFinite(rect[k]))) throw Error('无效的显示区域')

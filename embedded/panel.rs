@@ -2,6 +2,15 @@
 use std::io::{BufRead, BufReader, Write};
 use tauri::{AppHandle, Emitter, Manager};
 
+// Keep a snapshot for WebView startup and reloads. The host resolves system
+// appearance, so a previous WebView override never controls the color scheme.
+static HOST_THEME: std::sync::Mutex<&'static str> = std::sync::Mutex::new("system");
+
+#[tauri::command]
+pub fn private_serve_theme() -> &'static str {
+    *HOST_THEME.lock().unwrap()
+}
+
 #[link(name = "user32")]
 extern "system" {
     fn GetWindowLongW(hwnd: isize, index: i32) -> i32;
@@ -38,6 +47,7 @@ pub fn attach(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut stream = std::fs::OpenOptions::new().read(true).write(true).open(pipe)?;
     writeln!(stream, "{token}")?;
+    writeln!(stream, "theme-ready")?;
     let app = app.clone();
     std::thread::spawn(move || {
         let mut reader = BufReader::new(stream);
@@ -46,6 +56,16 @@ pub fn attach(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             if !matches!(reader.read_line(&mut message), Ok(n) if n > 0) { break; }
             let Ok(cmd) = serde_json::from_str::<serde_json::Value>(&message) else { continue; };
             if cmd["type"] == "quit" { break; }
+            if cmd["type"] == "theme" {
+                let theme = match cmd["value"].as_str() {
+                    Some("light") => "light",
+                    Some("dark") => "dark",
+                    _ => continue,
+                };
+                *HOST_THEME.lock().unwrap() = theme;
+                let _ = app.emit_to("main", "private-serve-theme", theme);
+                continue;
+            }
             if cmd["type"] == "import" {
                 let Some(link) = cmd["url"].as_str() else { continue; };
                 if super::handle_deeplink_url(&app, link, false, "PrivateServe") {

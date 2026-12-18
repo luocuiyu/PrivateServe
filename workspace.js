@@ -24,6 +24,7 @@ const workspace = (() => {
     for (const btn of $('theme-switch').children) btn.setAttribute('aria-pressed', btn.dataset.themeMode === mode)
     const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
     document.querySelector('meta[name=theme-color]').content = dark ? '#17181e' : '#f7f7f9'
+    window.desktop?.ccTheme?.(dark ? 'dark' : 'light').catch(() => notice('CC Switch 主题同步失败，请重新选择主题。', true))
   }
 
   function drawTrend () {
