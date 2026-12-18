@@ -23,7 +23,9 @@ PrivateServe 是 Windows 上的本机模型 API 网关。你可以把 WorkBuddy�
 
 在[最新版本](https://github.com/luocuiyu/PrivateServe/releases/latest)的 **Assets** 中下载 `PrivateServe-版本号-Setup.exe`，运行后从开始菜单打开 PrivateServe。看到右上角显示「服务运行中」即可继续。使用内嵌 CC Switch 需要 Windows WebView2 运行环境。
 
-如果 GitHub 下载不稳定，可打开 [Gitee 发行版](https://gitee.com/luocuiyu/PrivateServe/releases)，按对应版本的说明合并全部安装包分片并核对 SHA-256。v0.16.1 及更早版本仅支持 GitHub 自动更新。带有「更新渠道」选项的版本可在「软件更新」中切换为 Gitee、GitHub 或自动选择，详见[更新说明](docs/reference.md#更新)。
+**从 v0.17.0 起支持 Gitee 和 GitHub 双渠道更新。** 打开「软件更新 → 更新渠道」可指定来源。默认自动选择较新的正式版，同版本优先使用 Gitee。软件会自动合并分片并校验安装包，详见[更新说明](docs/reference.md#更新)。
+
+如果你使用 v0.16.1 或更早版本，且无法访问 GitHub，请从 [Gitee 发行版](https://gitee.com/luocuiyu/PrivateServe/releases) 手动升级一次。下载同一版本的全部编号分片，按发行说明合并并核对 SHA-256 后运行安装包。
 
 默认点击关闭按钮会最小化到托盘，网关继续运行。双击托盘图标可恢复窗口。需要随 Windows 启动时，在「界面设置 → 窗口与启动」打开「开机自动启动」。
 
