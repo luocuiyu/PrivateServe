@@ -838,3 +838,84 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
   .nav a { min-height: 33px; }
   .rail { min-height: 0; }
 }
+
+/* Page changes animate once. Polling may repaint individual rows, never the view. */
+:root { --ease-out: cubic-bezier(.2,.72,.28,1); }
+.main { padding-bottom: 32px; }
+.view .page-head:not(.hero-head) { margin-bottom: 16px; }
+.page-head:not(.hero-head) h1, .desk-title h1 { font-size: 22px; line-height: 1.35; }
+.page-head .lead { font-size: 12px; line-height: 1.6; max-width: 68ch; }
+.block, .provider, .model-row, .dashboard-stat { border-radius: 12px; }
+.provider, .dashboard-stat, .model-row { transition: border-color .16s ease, background-color .16s ease; }
+.provider:focus-within, .model-row:focus-within { border-color: var(--accent); }
+.model-row:hover, .nav a:hover { transform: none; }
+.nav a.active svg { stroke-width: 2; }
+.nav a, .choice button, .workspace-tabs button, .account-more, .credit-refresh, .copy-model, [data-favorite] {
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
+}
+.workspace-tabs button:not(.active):hover, .choice button:hover { color: var(--accent-ink); }
+.workspace-tabs button:not(.active):hover { border-bottom-color: var(--rule-strong); }
+.account-menu { min-width: 128px; padding: 5px; box-shadow: 0 8px 24px #10111b1c, 0 2px 6px #10111b0c; }
+.account-menu .btn { border-radius: 5px; }
+.account-menu .btn.danger:hover { background: var(--bad-soft); color: var(--bad); }
+.section-heading .btn, .desk-title .button, .provider footer .btn, .model-actions .btn { font-weight: 500; }
+button[aria-busy=true], button[data-test-model]:disabled:has(+ *) { cursor: progress; }
+button[aria-busy=true] { opacity: .75; }
+body:has(dialog[open]) { overflow: hidden; }
+html { scrollbar-gutter: stable; }
+body dialog { max-width: calc(100% - 28px); max-height: calc(var(--screen-height,100vh) - 32px);
+  overflow: auto; overscroll-behavior: contain; border-radius: 14px; box-shadow: 0 20px 65px #10122033, 0 2px 10px #1012200c; }
+body dialog h2 { font-size: 17px; margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+body dialog .hint, #confirm-detail { color: var(--ink-2); font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+body dialog .dialog-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; margin-top: 20px; }
+body dialog .dialog-actions .button { min-height: 34px; min-width: 72px; }
+#edit-dialog :is(input,textarea) { margin-bottom: 0; background: var(--paper); }
+#confirm-dialog { width: min(374px,94vw); padding: 22px; border: 1px solid var(--rule); }
+#confirm-detail { margin: 10px 0 0; }
+#confirm-action.destructive { color: white; background: #bd324c; border-color: #bd324c; }
+#confirm-action.destructive:hover { background: #a6253f; border-color: #a6253f; }
+body dialog[id]::backdrop { background: light-dark(#14172552,#07070fb3); }
+.update-prompt { padding: 17px 19px; width: min(316px,calc(100% - 32px)); top: 65px; right: 16px; border-radius: 12px; }
+.update-prompt-actions { margin-top: 12px; }
+.update-prompt strong { font-size: 14px; }
+#wb-login-status .btn { margin-left: 10px; min-height: 28px; }
+.update-prompt-close { top: 9px; right: 9px; }
+#feedback-stack { position: fixed; z-index: 80; bottom: 20px; left: 50%; transform: translateX(-50%);
+  width: min(410px,calc(100% - 24px)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.feedback-item { display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; padding: 9px 9px 9px 13px;
+  pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 11px; color: var(--ink);
+  box-shadow: 0 6px 22px #1213211a, 0 1px 3px #1213210a; font-size: 12px; line-height: 1.6; }
+.feedback-item span { overflow-wrap: anywhere; max-height: calc(var(--screen-height,100vh) * .18); overflow: auto; }
+.feedback-item i { display: grid; place-items: center; flex: none; width: 19px; height: 19px; border-radius: 50%;
+  font: 700 12px/1 system-ui; background: var(--ok-soft); color: var(--ok); }
+.feedback-item i::before { content: "✓"; }
+.feedback-item[data-tone=error] i { background: var(--bad-soft); color: var(--bad); }
+.feedback-item[data-tone=error] i::before { content: "!"; }
+.feedback-item button { flex: none; padding: 0; border: 0; background: transparent; border-radius: 5px;
+  width: 24px; height: 24px; font-size: 18px; line-height: 1; color: var(--ink-3); }
+.feedback-item button:hover { background: var(--paper); color: var(--ink); }
+.feedback-item.leaving, dialog:not([open]), .account-menu:not(:popover-open), .update-prompt[hidden] { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes view-in { from { opacity: .45; transform: translateY(3px); } }
+  @keyframes pulse-busy { 50% { opacity: .56; } }
+  .view:not([hidden]):not(#switch), #sources-layout > .block:not([hidden]), #external-editor:not([hidden]), details[open] > :not(summary) {
+    animation: view-in .16s var(--ease-out);
+  }
+  .button:active:not(:disabled), .btn:active:not(:disabled), .choice button:active { translate: 0 1px; }
+  button[aria-busy=true], .model-status.is-running { animation: pulse-busy 1.1s .25s ease-in-out infinite; }
+  dialog, .account-menu, .update-prompt, .feedback-item {
+    --entry: translateY(7px) scale(.988);
+    opacity: 0; transform: var(--entry);
+    transition: opacity .14s ease, transform .16s var(--ease-out), display .16s allow-discrete, overlay .16s allow-discrete;
+  }
+  .account-menu { --entry: translateY(-3px); }
+  .update-prompt { --entry: translateY(-6px); }
+  .feedback-item { --entry: translateY(6px); }
+  dialog::backdrop { opacity: 0; transition: opacity .15s ease, display .16s allow-discrete, overlay .16s allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  dialog[open], .account-menu:popover-open, .update-prompt:not([hidden]), .feedback-item:not(.leaving) { opacity: 1; transform: none; }
+  @starting-style {
+    dialog[open]::backdrop { opacity: 0; }
+    dialog[open], .account-menu:popover-open, .update-prompt:not([hidden]), .feedback-item:not(.leaving) { opacity: 0; transform: var(--entry); }
+  }
+}

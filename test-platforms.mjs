@@ -14,6 +14,7 @@ function mockUpstream () {
   globalThis.fetch = async (url, options = {}) => {
     const { hostname, pathname, port } = new URL(url)
     if (hostname === '127.0.0.1' && port !== '8790') return original(url, options)
+    if (pathname === '/v2/plugin/auth/state') return Response.json({data: {state: 'test-state', authUrl: 'https://workbuddy.cn/mock'}})
     if (hostname === 'account.minimax.io') {
       if (pathname.endsWith('/device/code')) return Response.json({ verification_uri: 'https://account.minimax.io/verify',
         user_code: 'TEST', device_code: 'private-device', expires_in: 300, interval: 1 })
@@ -139,13 +140,19 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
     await new Promise(resolve => setTimeout(resolve, 100))
   }
   const model = 'astudio/astro'
-  for (const file of ['workspace.js', 'workspace-data.js']) {
+  for (const file of ['workspace.js', 'workspace-data.js', 'feedback.js']) {
     const script = await call('/' + file)
     assert.equal(script.status, 200)
     assert.match(script.headers.get('content-type'), /javascript/)
-    assert.match(await script.text(), /ConsoleData/)
+    assert.match(await script.text(), file === 'feedback.js' ? /feedbackUI/ : /ConsoleData/)
   }
   assert.deepEqual(await (await call('/admin/usage/live')).json(), { active: [], cooldowns: [], last: null })
+  const loginSession = await (await call('/admin/workbuddy/login', { region: 'cn' })).json()
+  assert.ok(loginSession.id)
+  const loginPath = '/admin/workbuddy/login/' + loginSession.id
+  assert.equal((await (await call(loginPath, null, 'DELETE')).json()).cancelled, true)
+  assert.equal((await (await call(loginPath, null, 'DELETE')).json()).cancelled, false)
+  assert.equal((await call(loginPath)).ok, false)
   assert.equal((await call('/v1/responses', { model })).status, 401)
   for (const id of ['astudio', 'raccoon', 'minimax']) {
     const response = await call('/admin/platforms', { id, ...config })

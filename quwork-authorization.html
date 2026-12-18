@@ -16,6 +16,12 @@
       padding: 0 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
       height: 46px; border-radius: 10px; cursor: pointer; }
     button:hover { background: #fae4ef; }
+    @media (prefers-reduced-motion: no-preference) {
+      button { transition: background-color .15s, box-shadow .15s, opacity .15s; }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      header { animation: reveal .16s ease-out; }
+      @keyframes reveal { from { opacity: .3; } }
+    }
     button:focus-visible { outline: 3px solid #5e2a49; outline-offset: 3px; }
     #finish { min-width: 180px; height: 50px; color: white; font-size: 17px; background: #a21c55;
       border-color: #93164b; box-shadow: 0 3px 8px #8a13452b; }

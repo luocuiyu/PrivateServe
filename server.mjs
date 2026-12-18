@@ -310,6 +310,7 @@ async function beginWorkbuddyLogin (region) {
   if (url.protocol !== 'https:' || !/(^|\.)(workbuddy\.(cn|ai)|codebuddy\.(cn|ai)|tencent\.com)$/.test(url.hostname)) throw new Error('WorkBuddy 返回了非预期的登录地址。')
   const id = randomUUID()
   workbuddyLogins.set(id, { region, state: data.state, expires: Date.now() + 600000 })
+  setTimeout(() => workbuddyLogins.delete(id), 600000).unref()
   return { id, url: url.href, expiresIn: 600 }
 }
 
@@ -317,6 +318,7 @@ async function pollWorkbuddyLogin (id) {
   const login = workbuddyLogins.get(id)
   if (!login || login.expires < Date.now()) { workbuddyLogins.delete(id); throw new Error('登录已过期，请重新开始。') }
   const result = await workbuddyAuthRequest(login.region, 'GET', `/v2/plugin/auth/token?state=${encodeURIComponent(login.state)}`)
+  if (workbuddyLogins.get(id) !== login || login.expires <= Date.now()) throw new Error('登录已取消或过期。')
   const data = result.data?.data ?? result.data
   if (typeof data?.accessToken !== 'string' || !data.accessToken || typeof data?.refreshToken !== 'string' || !data.refreshToken) {
     if (result.code && result.code !== 11217) throw new Error(result.message ?? result.msg ?? `WorkBuddy 登录失败（${result.code}）。`)
@@ -2020,7 +2022,7 @@ const server = http.createServer((req, res) => {
     } catch { writeJson(res, 500, { error: 'Management UI is missing.' }) }
     return
   }
-  if (['/workspace-data.js', '/workspace.js'].includes(route) && req.method === 'GET') {
+  if (['/workspace-data.js', '/workspace.js', '/feedback.js'].includes(route) && req.method === 'GET') {
     try {
       const script = fs.readFileSync(path.join(HERE, route.slice(1)))
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -2123,6 +2125,10 @@ const server = http.createServer((req, res) => {
       return
     }
     const loginMatch = /^\/admin\/workbuddy\/login\/([0-9a-f-]+)$/.exec(route)
+    if (loginMatch && req.method === 'DELETE') {
+      writeJson(res, 200, { cancelled: workbuddyLogins.delete(loginMatch[1]) })
+      return
+    }
     if (loginMatch && req.method === 'GET') {
       pollWorkbuddyLogin(loginMatch[1]).then(data => writeJson(res, 200, data)).catch(error => writeJson(res, 502, { error: error.message }))
       return

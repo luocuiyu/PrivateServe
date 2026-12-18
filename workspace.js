@@ -182,7 +182,7 @@ const workspace = (() => {
       if (targets.some(p => p.tab === 'accounts')) await loadAccounts()
       const failed = results.some(r => r.status === 'rejected' || r.value === false) ||
         providers().some(p => targets.some(t => t.id === p.id) && (p.partial || p.errors.length))
-      toast(!targets.length ? '暂无可刷新余额的账号' : failed ? '刷新完成，部分账号需检查' : '余额已刷新')
+      notice(!targets.length ? '暂无可刷新余额的账号' : failed ? '刷新完成，部分账号需检查' : '余额已刷新', failed || !targets.length)
     } finally {
       refreshing = false
       buttons.forEach(b => { b.disabled = false; b.textContent = '刷新全部余额' })
@@ -432,20 +432,24 @@ const workspace = (() => {
       const button = event.target.closest('[data-add-model]')
       if (!button) return
       const id = button.dataset.addModel
-      if (!poolReady) return toast('请等模型池加载完成')
+      if (!poolReady) return notice('请等模型池加载完成', true)
       if (sourcePool.models.includes(id)) return
-      if (sourcePool.models.length >= 12) return toast('默认组已满，可在模型池中新建分组')
+      if (sourcePool.models.length >= 12) return notice('默认组已满，可在模型池中新建分组', true)
       button.disabled = true
       sourcePool.models.push(id)
       await saveSourcePool()
       renderModels()
     })
-    $('health-refresh').onclick = () => { enter(); loadSourcePool(true) }
+    $('health-refresh').onclick = () => feedbackUI.run($('health-refresh'), async () => {
+      await Promise.all([loadSourcePool(true), live(), historyData(), loadAccounts(), loadQuwork()])
+      schedule()
+    })
     addEventListener('hashchange', enter)
     document.addEventListener('visibilitychange', enter)
     setInterval(live, 5000)
     setInterval(() => {
-      if (!document.hidden && ['overview','health','credits'].includes(current())) {
+      if (!document.hidden && !document.querySelector('dialog[open],.account-menu:popover-open') &&
+          ['overview','health','credits'].includes(current())) {
         historyData()
         if (!quworkBusy) loadQuwork()
         loadAccounts()
