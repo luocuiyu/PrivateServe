@@ -15,6 +15,11 @@ function mockUpstream () {
     const { hostname, pathname, port } = new URL(url)
     if (hostname === '127.0.0.1' && port !== '8790') return original(url, options)
     if (pathname === '/v2/plugin/auth/state') return Response.json({data: {state: 'test-state', authUrl: 'https://workbuddy.cn/mock'}})
+    if (hostname === 'www.workbuddy.cn' && pathname.startsWith('/v2/billing/meter/')) {
+      if (options.headers.Authorization !== 'Bearer test-backup') return new Response('', { status: 403 })
+      if (pathname.endsWith('/checkin-activity-status')) return Response.json({ code: 0, data: { active: true, today_checked_in: false } })
+      if (pathname.endsWith('/daily-checkin')) return Response.json({ code: 0, data: { credit: 75 } })
+    }
     if (hostname === 'account.minimax.io') {
       if (pathname.endsWith('/device/code')) return Response.json({ verification_uri: 'https://account.minimax.io/verify',
         user_code: 'TEST', device_code: 'private-device', expires_in: 300, interval: 1 })
@@ -221,4 +226,17 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
     assert.equal(data.body.tools[0].name, 'tool')
     if (i === 1) assert.equal(data.version, '2023-06-01')
   }
+  for (const uid of ['primary', 'backup', 'global']) {
+    const result = await call('/admin/workbuddy/import', { region: uid === 'global' ? 'global' : 'cn',
+      credential: { auth: { accessToken: 'test-' + uid, refreshToken: 'dummy' }, account: { uid, nickname: uid } } })
+    assert.equal(result.status, 200)
+  }
+  const { regions } = await (await call('/admin/workbuddy/accounts')).json()
+  const target = regions.cn.accounts.find(a => a.name === 'backup').id
+  const daily = '/admin/workbuddy/checkin'
+  assert.equal((await call(daily, {})).status, 400)
+  assert.equal((await call(daily, { accountId: regions.global.accounts[0].id })).status, 404)
+  const blocked = await fetch('http://127.0.0.1:' + port + daily, { method: 'POST', body: JSON.stringify({ accountId: target }) })
+  assert.equal(blocked.status, 403)
+  assert.deepEqual(await (await call(daily, { accountId: target })).json(), { uid: target, state: 'done', message: '已领取 75 积分' })
 })

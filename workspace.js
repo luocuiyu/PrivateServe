@@ -65,7 +65,7 @@ const workspace = (() => {
   function providers () {
     const wb = Object.entries(wbState?.regions || {}).flatMap(([region, group]) => group.accounts.map(a => {
       const credit = wbCredits.get(a.id)
-      return { ...a, enabled: true, name: (a.name || a.id) + (region === 'cn' ? ' · 国内版' : ' · 国际版'),
+      return { ...a, enabled: true, daily: region === 'cn', name: (a.name || a.id) + (region === 'cn' ? ' · 国内版' : ' · 国际版'),
         amount: credit?.remaining, total: credit?.total, issue: credit?.error, loading: credit?.loading }
     }))
     const qu = (quworkState?.accounts || []).map(a => {
@@ -84,6 +84,7 @@ const workspace = (() => {
         id: g.source, tab: 'accounts', name: g.name, unit: g.accounts.find(a => a.balance)?.balance.unit || (g.id === 'bohrium' ? '光子' : '积分'),
         accounts: g.accounts.map(a => ({
           ...a, id: a.uid, amount: a.balance?.remaining, total: a.balance?.total, lastStatus: a.last,
+          daily: g.source === 'krowork-cn' && a.enabled && !a.needsLogin && (a.renewable || a.expires > Date.now()),
           issue: (a.needsLogin || (!a.renewable && g.id !== 'bohrium' && a.expires <= Date.now())) ? '授权失效' :
             a.error || a.balanceError || a.lastError || (a.depleted && '额度已耗尽')
         })),
@@ -194,6 +195,65 @@ const workspace = (() => {
   const panel = (title, content) => `<section class="block report"><h2>${title}</h2>${content}</section>`
   const record = (...cells) => `<div class="record">${cells.map(c => '<span>' + esc(c) + '</span>').join('')}</div>`
 
+  const daily = new Map()
+  function dailyButton (source, account) {
+    const id = account.uid || account.id
+    const result = daily.get(id)
+    const state = result?.state || 'ready'
+    const label = ({ pending: '领取中…', done: '已领取', failed: '重试领取', inactive: '暂不可领' })[state] || '领积分'
+    return '<button type="button" class="daily-credit" data-daily="' + esc(id) + '" data-provider="' + esc(source) +
+      '" data-state="' + state + '" title="' + esc(result?.message || '查询并领取今日积分') +
+      '" aria-label="' + esc(account.name + ' ' + id + ' · ' + label) + '"' +
+      (state === 'pending' ? ' disabled aria-busy="true"' : state === 'done' ? ' disabled' : '') + '>' + label + '</button>'
+  }
+  function updateDaily (source, account, result) {
+    const id = account.id
+    if (result) daily.set(id, result)
+    else daily.delete(id)
+    for (const button of document.querySelectorAll('[data-daily]')) {
+      if (button.dataset.daily === id) button.outerHTML = dailyButton(source, account)
+    }
+    schedule()
+  }
+  async function claimDaily (source, id) {
+    const account = providers().find(p => p.id === source)?.accounts.find(a => a.daily && a.id === id)
+    if (!account || ['pending', 'done'].includes(daily.get(id)?.state)) return
+    const day = checkinDay()
+    updateDaily(source, account, { state: 'pending', message: '正在核对今日签到状态…' })
+    let result
+    try {
+      result = source === 'workbuddy'
+        ? await json('/admin/workbuddy/checkin', { method: 'POST', body: JSON.stringify({ accountId: id }) })
+        : await accountRequest({ source, uid: id, action: 'checkin' })
+      if (result.uid !== id || !['done', 'inactive'].includes(result.state)) throw new Error('未能确认该账号的领取结果。')
+    } catch (error) {
+      result = { state: 'failed', message: error.message }
+    }
+    updateDaily(source, account, { ...result, day })
+    notice(account.name + '（' + id.slice(-12) + '）' + result.message, result.state === 'failed')
+    if (result.state !== 'done') return
+    if (source === 'workbuddy') {
+      // Discard any balance request that started before the claim.
+      wbCredits.delete(id)
+      await readWbBalance(id, true)
+    } else {
+      clearAccountTests(source)
+      await loadAccounts()
+    }
+    schedule()
+  }
+  function expireDaily () {
+    const day = checkinDay()
+    for (const [id, result] of daily) {
+      if (!result.day || result.day === day) continue
+      daily.delete(id)
+      for (const p of providers()) {
+        const account = p.accounts.find(a => a.daily && a.id === id)
+        if (account) updateDaily(p.id, account)
+      }
+    }
+  }
+
   function drawCredits (list) {
     const qu = list.find(p => p.id === 'quwork')
     let html
@@ -228,6 +288,13 @@ const workspace = (() => {
         `<div class="record"><span>${esc(a.name)}<small>${esc(a.id)}</small></span><span>${esc(a.reward?.message || '今日尚未确认')}</span>
           ${a.reward?.state === 'done' ? '' : `<button class="btn" data-sign="${esc(a.id)}" ${disabled}>${a.reward?.state === 'failed' ? '重试' : a.reward?.state === 'unknown' ? '核对签到' : '签到'}</button>`}</div>`).join('') +
         `<p role="status" class="hint">${esc(checkinStatus.textContent)}</p>` : empty('请先用网页登录 QuWork，模型令牌不支持签到。'))
+      for (const p of list) {
+        const accounts = p.accounts.filter(a => a.daily)
+        if (!accounts.length) continue
+        html += panel(p.id === 'workbuddy' ? 'WorkBuddy 国内版' : 'KroWork 国内版', accounts.map(a =>
+          '<div class="record"><span>' + esc(a.name) + '<small>' + esc(a.id) + '</small></span><span>' +
+          esc(daily.get(a.id)?.message || '点击后先查询今日状态') + '</span>' + dailyButton(p.id, a) + '</div>').join(''))
+      }
     }
     setHTML($('credit-content'), html)
   }
@@ -383,6 +450,8 @@ const workspace = (() => {
       }
     }
     document.addEventListener('click', async event => {
+      const dailyAction = event.target.closest('[data-daily]')
+      if (dailyAction) return claimDaily(dailyAction.dataset.provider, dailyAction.dataset.daily)
       const el = event.target.closest('[data-manage],[data-refresh-credits],[data-expiry],[data-window],[data-sign]')
       if (!el) return
       const d = el.dataset
@@ -446,8 +515,10 @@ const workspace = (() => {
     })
     addEventListener('hashchange', enter)
     document.addEventListener('visibilitychange', enter)
+    document.addEventListener('visibilitychange', expireDaily)
     setInterval(live, 5000)
     setInterval(() => {
+      expireDaily()
       if (!document.hidden && !document.querySelector('dialog[open],.account-menu:popover-open') &&
           ['overview','health','credits'].includes(current())) {
         historyData()
@@ -458,5 +529,5 @@ const workspace = (() => {
     enter()
   }
 
-  return { start, card, market }
+  return { start, card, market, dailyButton }
 })()

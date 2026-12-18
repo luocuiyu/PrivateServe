@@ -27,6 +27,7 @@ import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUs
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
 import { createWorkbuddyCredits, createWorkbuddyPool } from './workbuddy-pool.mjs'
+import { dailyActions, workbuddyDaily } from './platforms/daily-credits.mjs'
 import { createSourcePoolRouter, normalizePoolModels, normalizePoolGroups, supportsResponses } from './source-pool.mjs'
 import { createUsage } from './gateway-usage.mjs'
 import { UPSTREAM_PRESETS, validateUpstream, normalizeUpstreamModels, externalModelId, resolveExternalModel, discoverUpstreamModels, sendUpstreamChat } from './external-upstreams.mjs'
@@ -494,6 +495,7 @@ function chatHeaders (cred) {
   return headers
 }
 
+const workbuddyCheckin = dailyActions()
 const workbuddyCredits = createWorkbuddyCredits(accountId, async account => {
   const { region } = account
   const cred = await refreshIfNeeded(account)
@@ -2314,6 +2316,26 @@ const server = http.createServer((req, res) => {
           usage: usage && { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week }
         }, { 'Cache-Control': 'no-store' })
       }).catch(error => writeJson(res, 200, { available: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }))
+      return
+    }
+    if (route === '/admin/workbuddy/checkin' && req.method === 'POST') {
+      if (!allowedOrigins.has('http://' + req.headers.host) || !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+        writeJson(res, 403, { error: '仅限本机控制台操作。' })
+        return
+      }
+      readBody(req).then(async raw => {
+        let id
+        try { id = JSON.parse(raw)?.accountId } catch {}
+        if (!id || typeof id !== 'string') throw Object.assign(new Error('请选择签到账号。'), { status: 400 })
+        const account = credentials().cn.find(item => accountId(item) === id)
+        if (!account) throw Object.assign(new Error('未找到该 WorkBuddy 国内版账号。'), { status: 404 })
+        return workbuddyCheckin(id, async () => {
+          const result = await workbuddyDaily(await refreshIfNeeded(account), PRODUCT_UA)
+          if (result.state === 'done') workbuddyCredits.invalidate(id)
+          return { uid: id, ...result }
+        })
+      }).then(value => writeJson(res, 200, value, { 'Cache-Control': 'no-store' }))
+        .catch(error => writeJson(res, error.status || 502, { error: error.status ? error.message : 'WorkBuddy 签到失败，请稍后重试。' }))
       return
     }
     if (route === '/admin/workbuddy/credits' && req.method === 'GET') {

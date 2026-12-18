@@ -767,6 +767,12 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
 .provider footer .btn:first-child { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; }
 .balance-line, .record { padding: 10px 0; font-size: 12px; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .balance-line small, .record small { display: block; }
+.daily-credit { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  min-height: 24px; padding: 2px 8px; font-size: 11px; font-weight: 500; line-height: 1.5;
+  border-radius: 6px; border: 1px solid transparent; background: var(--accent-soft); color: var(--accent-ink); }
+.daily-credit:not(:disabled):hover { border-color: currentColor; }
+.daily-credit[data-state="done"] { background: var(--ok-soft); color: var(--ok); opacity: 1; }
+.record .daily-credit { min-height: 29px; padding-inline: 12px; font-size: 12px; }
 #credit-content > .hint { margin: 12px 0; }
 .report { margin-top: 13px; }
 .report h2, #health .report h2, .report .desk-line { margin-bottom: 12px; }

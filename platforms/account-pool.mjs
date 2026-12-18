@@ -3,6 +3,7 @@ import path from 'node:path'
 import { createVault } from '../quwork-adapter/vault.mjs'
 import { deviceLogin } from './device-login.mjs'
 import { kroRegistration } from './krowork-login.mjs'
+import { dailyActions, kroDaily } from './daily-credits.mjs'
 import { createBohr } from './bohrium.mjs'
 import { adapter, isPausedKro, platforms, problem, validateConfig } from './adapters.mjs'
 
@@ -39,6 +40,7 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
   let records = [], rotation = [], locked = false
   const paused = []
   const runtime = new Map(), sessions = new Map(), cursors = new Map()
+  const checkin = dailyActions()
   const ready = vault.load().then(saved => {
     if (!saved) return
     for (const account of saved.records) {
@@ -227,6 +229,19 @@ export function createAccountPools (dir, request = fetch, vault = createVault(pa
     if (!group) throw problem(400, '未知账号来源。')
     const { action, uid, source } = input
     if (['begin', 'poll', 'cancel'].includes(action)) return authorize(input, group, port)
+    if (action === 'checkin') {
+      if (source !== 'krowork-cn' || !uid || !inGroup(current(uid), source)) throw problem(400, '请选择 KroWork 国内版账号。')
+      return checkin(uid, async () => {
+        await client(uid) // Renew the selected account only, without using the rotation policy.
+        const result = await kroDaily(current(uid).config, request)
+        if (result.state === 'done') {
+          const info = cache(uid)
+          await info.checkingBalance?.catch(() => {})
+          await refresh(uid, false, true)
+        }
+        return { uid, ...result }
+      })
+    }
     if (action === 'refresh') {
       const targets = records.filter(a => inGroup(a, source) && a.enabled && (!uid || a.uid === uid))
       if (!targets.length) throw problem(404, '没有可刷新账号。')
