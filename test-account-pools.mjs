@@ -122,11 +122,11 @@ test('account errors use current balances only, respect rotation and retain the 
   const model = source + '/MiniMax-M2.7'
   const send = async () => (await pool.resolve(model)).send('messages', {}, AbortSignal.timeout(1000))
   const account = async () => (await pool.status()).groups.find(g => g.source === source).accounts[0]
-  await assert.rejects(send(), { status: 402, balanceHint: '计费受限 · 剩余 0.3 积分' })
+  await assert.rejects(send(), { status: 402, balanceHint: '计费受限 · 剩余 0.3 额度' })
   assert.equal((await account()).depleted, false)
   amount = 0
   assert.equal((await pool.catalog(true))[0].depleted, true)
-  await assert.rejects(send(), { status: 402, balanceHint: '额度已耗尽 · 剩余 0 积分' })
+  await assert.rejects(send(), { status: 402, balanceHint: '额度已耗尽 · 剩余 0 额度' })
   await pool.manage({ source, action: 'rotate' })
   assert.equal((await pool.catalog())[0].depleted, false)
   await pool.manage({ source, action: 'select', uid: 'A' })

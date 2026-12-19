@@ -104,14 +104,6 @@ const workspace = (() => {
         }
       }))
     ]
-    const spent = new Map()
-    const today = D.dayStart(Date.now())
-    for (const r of rows) {
-      if (r.at < today) break
-      if (!Number.isFinite(r.points)) continue
-      const id = D.sourceOf(r.model)
-      spent.set(id, (spent.get(id) || 0) + r.points)
-    }
     return list.map(p => {
       const enabled = p.accounts.filter(a => a.enabled)
       for (const a of enabled) {
@@ -122,7 +114,7 @@ const workspace = (() => {
       const known = enabled.filter(a => Number.isFinite(a.amount))
       const eligible = enabled.filter(a => p.id !== 'quwork' || a.creditsAvailable)
       return { tab: p.id, name: nameOf(p.id), ...p, enabled, eligible,
-        amount: D.sum(known.map(a => a.amount)), spent: spent.get(p.id),
+        amount: D.sum(known.map(a => a.amount)),
         total: known.length === enabled.length && known.every(a => a.total > 0) ? D.sum(known.map(a => a.total)) : null,
         partial: known.length < enabled.length, errors: enabled.filter(a => a.issue), expiring: D.expiring(enabled, 7) }
     })
@@ -136,7 +128,7 @@ const workspace = (() => {
     const status = unavailable ? '读取失败' : p.errors.length ? p.errors.length + ' 个需检查' : n ? '已启用' : p.accounts.length ? '已停用' : '未连接'
     const ratio = p.total && p.amount != null ? Math.min(100, Math.max(0, p.amount / p.total * 100)) : null
     const meta = [
-      ['已启用', n + ' / ' + p.accounts.length], ['今日上报消耗', p.spent == null ? '未上报' : fmt(p.spent)],
+      ['已启用', n + ' / ' + p.accounts.length],
       ...(p.id === 'quwork' && p.eligible.length ? [['今日签到', signed + ' / ' + p.eligible.length],
         ['7 天内到期', fmt(D.sum(p.expiring.map(e => e.amount)))]] : [])
     ]
@@ -272,7 +264,7 @@ const workspace = (() => {
       b.setAttribute('aria-pressed', b.dataset.pane === pane)
     }
     if (pane === 'summary') {
-      html = '<p class="hint">余额按来源对应的单位显示；未提供明确单位时统称额度，仅统计已启用账号。今日上报消耗只统计本机请求中上游明确返回的 points_used 或 credits_used；未上报不代表零消耗。</p>' +
+      html = '<p class="hint">余额按来源对应的单位显示；未提供明确单位时统称额度，仅统计已启用账号。</p>' +
         '<div class="provider-grid">' + list.filter(p => p.accounts.length || p.tab !== 'accounts').map(p => providerCard(p, true)).join('') + '</div>'
     } else if (pane === 'expiry') {
       const items = D.expiring(qu.enabled, expiryDays)
@@ -280,16 +272,6 @@ const workspace = (() => {
       html = `<div class="choice">${choices}</div>` + panel('QuWork · 已知到期积分',
         items.map(item => record(item.name + ' · ' + item.id, item.type === 'limited' ? '限时积分' : '订阅积分', fmt(item.amount), dateTime(item.at))).join('') ||
         empty('所选时段暂无已知到期记录')) + '<p class="hint">仅显示有明确到期时间的额度。其他平台及未返回日期的积分到期时间未知。</p>'
-    } else if (pane === 'events') {
-      const names = new Map(list.flatMap(p => p.accounts.map(a => [a.id, a.name])))
-      const events = rows.filter(r => Number.isFinite(r.points)).map(r =>
-        ({ at: r.at, cells: [dateTime(r.at), nameOf(D.sourceOf(r.model)) + ' · ' + (names.get(r.account) || r.account || '账号未知'), r.model, '消耗 ' + fmt(r.points)] }))
-      for (const a of qu.accounts) {
-        if (a.reward?.state !== 'done') continue
-        events.push({ at: a.reward.at || Date.now(), cells: [a.reward.day || checkinDay(), 'QuWork · ' + a.name, '签到', a.reward.message] })
-      }
-      html = panel('最近 100 条记录', events.sort((a,b) => b.at - a.at).slice(0,100).map(e => record(...e.cells)).join('') || empty('暂无已上报的积分流水')) +
-        '<p class="hint">仅包含本机调用中上报的消耗与 QuWork 今日签到。未提供的活动奖励、历史签到和过期流水未知。</p>'
     } else {
       const disabled = quworkBusy ? 'disabled' : ''
       const tools = `<div class="desk-line"><label><input type="checkbox" id="center-auto" ${quworkState?.autoCheckin ? 'checked' : ''} ${disabled}> 每日自动签到</label>

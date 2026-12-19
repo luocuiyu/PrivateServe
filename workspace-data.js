@@ -16,8 +16,7 @@ const ConsoleData = (() => {
       first: delays.length ? sum(delays) / delays.length : null,
       // End-to-end throughput includes waiting for the first token.
       speed: timed.length ? 1000 * sum(timed.map(r => r.outputTokens)) / sum(timed.map(r => r.ms)) : null,
-      tokens: sum(rows.flatMap(row => [row.inputTokens, row.outputTokens])),
-      points: sum(rows.map(row => row.points))
+      tokens: sum(rows.flatMap(row => [row.inputTokens, row.outputTokens]))
     }
   }
 

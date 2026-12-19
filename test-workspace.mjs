@@ -20,7 +20,7 @@ test('trend uses calendar boundaries, preserves zero and ignores unknown metrics
   assert.equal(today.first, 0)
   assert.equal(today.tokens, 105)
   assert.equal(today.speed, 50)
-  assert.equal(today.points, null)
+  assert.equal(Object.hasOwn(today, 'points'), false)
   assert.equal(data.trend(calls, 7, now).count, 4)
   assert.equal(data.trend([], 30, now).buckets.length, 30)
   assert.equal(data.metrics([]).success, null)

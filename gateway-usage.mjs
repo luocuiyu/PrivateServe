@@ -14,7 +14,7 @@ function metric (value) {
 // Parse completed SSE frames or a bounded JSON response without changing the wire data.
 export function meter (started) {
   const decoder = new StringDecoder()
-  const fields = { inputTokens: null, outputTokens: null, points: null, firstMs: null, failed: false }
+  const fields = { inputTokens: null, outputTokens: null, firstMs: null, failed: false }
   let pending = '', skipping = false, streaming = false
   function read (text) {
     let data
@@ -25,7 +25,6 @@ export function meter (started) {
     if (usage) {
       fields.inputTokens = metric(usage.input_tokens ?? usage.prompt_tokens) ?? fields.inputTokens
       fields.outputTokens = metric(usage.output_tokens ?? usage.completion_tokens) ?? fields.outputTokens
-      fields.points = metric(usage.points_used ?? usage.credits_used) ?? fields.points
     }
     const delta = data.choices?.[0]?.delta
     if (fields.firstMs === null && !fields.failed && (!streaming ||
@@ -155,7 +154,7 @@ export function createUsage (directory) {
         pool: model?.startsWith?.('pool/') ? model.slice(0, 150) : null, account: trace.account,
         attempts: trace.attempts || (model?.startsWith?.('pool/') ? 0 : 1),
         ok, status, ms: Date.now() - started, firstMs: ok ? result.firstMs : null,
-        inputTokens: result.inputTokens, outputTokens: result.outputTokens, points: result.points
+        inputTokens: result.inputTokens, outputTokens: result.outputTokens
       })
     })
   }

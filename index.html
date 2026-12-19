@@ -147,7 +147,6 @@
       <div class="workspace-tabs" id="credit-tabs">
         <button data-pane="summary" class="active" aria-pressed="true">积分概览</button>
         <button data-pane="expiry" aria-pressed="false">积分到期</button>
-        <button data-pane="events" aria-pressed="false">积分流水</button>
         <button data-pane="checkin" aria-pressed="false">签到管理</button>
       </div>
       <div id="credit-content"></div>
@@ -2326,7 +2325,7 @@
       const success=rows.filter(row=>row.ok).length
       const metrics=[['调用次数',fmt(count)],['成功率',count?(success/count*100).toFixed(1)+'%':'—'],
         ['输入 Token',sum('inputTokens')],['输出 Token',sum('outputTokens')],
-        ['平均首字耗时',delays.length?duration(delays.reduce((a,b)=>a+b,0)/delays.length):'—'],['消耗积分',sum('points')]]
+        ['平均首字耗时',delays.length?duration(delays.reduce((a,b)=>a+b,0)/delays.length):'—']]
       $('usage-metrics').innerHTML=metrics.map(([name,value])=>'<div><span>'+name+'</span><strong>'+value+'</strong></div>').join('')
       const known=rows.filter(row=>Number.isFinite(row.inputTokens)||Number.isFinite(row.outputTokens))
       const input=known.reduce((n,row)=>n+(Number.isFinite(row.inputTokens)?row.inputTokens:0),0)
