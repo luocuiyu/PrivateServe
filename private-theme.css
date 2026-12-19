@@ -570,6 +570,9 @@ select:disabled { --arrow: var(--ink-3); cursor: default; }
 .settings-panel p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
 .settings-panel .setting-error:not(:empty) { margin-top: 7px; color: var(--bad); }
 .settings-panel .setting-error:empty { display: none; }
+.startup-help { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.startup-help[hidden] { display: none; }
+.startup-help p { width: 100%; margin: 0; color: var(--ink-2); }
 .setting-choices { display: flex; flex: none; min-width: 0; gap: 3px; margin: 0; padding: 3px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
 .setting-choices label { position: relative; display: flex; flex: 1 0 auto; }
 .setting-choices input[type="radio"] { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }

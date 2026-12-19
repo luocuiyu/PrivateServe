@@ -54,7 +54,15 @@ ipcMain.handle('window:auto-start', (event, enabled) => {
     if (typeof enabled !== 'boolean') throw Error('不支持的启动设置')
     app.setLoginItemSettings({ ...options, name: loginItemName, openAtLogin: enabled, enabled })
   }
-  return startupRegisteredInWindows(process.execPath) && !startupDisabledInWindows()
+  const registered = startupRegisteredInWindows(process.execPath)
+  const blocked = registered && startupDisabledInWindows()
+  return { enabled: registered && !blocked, registered, blocked }
+})
+
+ipcMain.handle('window:open-startup-settings', event => {
+  requireConsole(event)
+  if (process.platform !== 'win32') return false
+  return shell.openExternal('ms-settings:startupapps').then(() => true)
 })
 
 ipcMain.handle('window:close-action', (event, action) => {

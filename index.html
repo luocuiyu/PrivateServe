@@ -428,6 +428,7 @@
             <label for="auto-start">开机自动启动</label>
             <p id="startup-detail">登录 Windows 后在托盘启动，主窗口保持隐藏。</p>
             <p role="status" class="setting-error" id="startup-feedback"></p>
+            <div class="startup-help" id="startup-help" hidden><button class="button" id="open-startup-settings" type="button">打开 Windows 启动应用设置</button><button class="button" id="retry-startup" type="button">重新检查</button><p>在打开的页面找到 PrivateServe，打开右侧开关；回到这里点“重新检查”。</p></div>
           </div>
           <label class="startup-switch">
             <span aria-hidden="true" id="startup-state">读取中</span>
@@ -719,17 +720,21 @@
         toggle.disabled = true
         const feedback = $('startup-feedback')
         try {
-          const actual = await window.desktop.autoStart(enabled)
-          if (actual === null) {
+          const status = await window.desktop.autoStart(enabled)
+          if (status === null) {
             $('startup-state').textContent = '不可用'
             $('startup-detail').textContent = '请在 Windows 桌面安装版中设置开机自动启动。'
             return
           }
-          toggle.checked = actual
+          toggle.checked = status.enabled
           toggle.disabled = false
-          $('startup-state').textContent = actual ? '已开启' : '已关闭'
-          feedback.textContent = enabled !== undefined && actual !== enabled
-            ? '更改未生效，请检查 Windows 的启动应用设置。' : ''
+          $('startup-state').textContent = status.enabled ? '已开启' : '已关闭'
+          $('startup-help').hidden = !status.blocked
+          feedback.textContent = status.blocked
+            ? 'Windows 已阻止 PrivateServe 开机启动。请按下面的步骤开启。'
+            : enabled === true && !status.registered
+              ? '未能添加到启动项，请再点击一次开关；仍不成功可重新安装 PrivateServe。'
+              : ''
         } catch {
           if (enabled !== undefined) {
             toggle.checked = !enabled
@@ -741,6 +746,8 @@
         } finally { busy = false }
       }
       toggle.onchange = () => syncStartup(toggle.checked)
+      $('open-startup-settings').onclick = async () => { try { await window.desktop.openStartupSettings() } catch { $('startup-feedback').textContent = '无法自动打开。请按 Win + I，依次进入“应用 → 启动”。' } }
+      $('retry-startup').onclick = () => syncStartup()
       addEventListener('focus', () => syncStartup())
       addEventListener('hashchange', () => syncStartup())
       syncStartup()
