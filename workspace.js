@@ -33,10 +33,19 @@ const workspace = (() => {
     $('trend-title').textContent = days === 1 ? '今日请求' : '近 ' + days + ' 天请求'
     $('trend-total').textContent = measured ? fmt(report.count) : '—'
     $('trend-success').textContent = pct(report.success)
+    $('trend-success-bar').hidden = report.success == null
+    $('trend-success-bar').value = report.success == null ? 0 : report.success * 100
     $('trend-first').textContent = delay(report.first)
     const tokens = (days === 1 ? report : D.trend(rows, 1, now)).tokens
     $('desk-tokens').textContent = tokens == null ? '—' : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(tokens)
     $('desk-tokens').title = fmt(tokens)
+    const todayStart = new Date(now).setHours(0,0,0,0)
+    const today = rows.filter(row => row.at >= todayStart && row.at <= now)
+    const input = today.map(row => row.inputTokens).filter(Number.isFinite).reduce((a,b)=>a+b,0)
+    const output = today.map(row => row.outputTokens).filter(Number.isFinite).reduce((a,b)=>a+b,0)
+    $('desk-token-bar').hidden = tokens == null || input + output === 0
+    $('desk-token-bar').style.setProperty('--token-input-share', (input + output ? input / (input + output) * 100 : 0) + '%')
+    $('desk-token-breakdown').textContent = tokens == null ? '暂无上报数据 · 查看明细' : `输入 ${fmt(input)} · 输出 ${fmt(output)}`
     $('trend-error').textContent = historyError
     if (!report.count) {
       setHTML($('trend-plot'), '<div class="quiet-chart">' + (measured ? '这段时间还没有请求' : historyError ? '暂无统计' : '正在读取用量…') + '</div>')
