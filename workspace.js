@@ -87,11 +87,11 @@ const workspace = (() => {
     const kb = kbotState?.available ? [{ id: 'kbot', enabled: true, name: kbotState.name || '夸克账号',
       amount: kbotState.usage?.credits, total: kbotState.usage?.total, issue: !kbotState.usage && '额度暂不可用' }] : []
     const list = [
-      { id: 'workbuddy', accounts: wb, refresh: () => loadWorkbuddyPool('refresh') },
-      { id: 'quwork', accounts: qu, refresh: () => loadQuwork(true) },
-      { id: 'kbot', accounts: kb, refresh: () => loadKbot(true) },
+      { id: 'workbuddy', unit: '积分', accounts: wb, refresh: () => loadWorkbuddyPool('refresh') },
+      { id: 'quwork', unit: '积分', accounts: qu, refresh: () => loadQuwork(true) },
+      { id: 'kbot', unit: '额度', accounts: kb, refresh: () => loadKbot(true) },
       ...accountState.filter(g => g.method || g.browser || g.accounts.length).map(g => ({
-        id: g.source, tab: 'accounts', name: g.name, unit: g.accounts.find(a => a.balance)?.balance.unit || (g.id === 'bohrium' ? '光子' : '积分'),
+        id: g.source, tab: 'accounts', name: g.name, unit: g.accounts.find(a => a.balance)?.balance.unit || (g.id === 'bohrium' ? '光子' : '额度'),
         accounts: g.accounts.map(a => ({
           ...a, id: a.uid, amount: a.balance?.remaining, total: a.balance?.total, lastStatus: a.last,
           daily: g.source === 'krowork-cn' && a.enabled && !a.needsLogin && (a.renewable || a.expires > Date.now()),
@@ -121,7 +121,7 @@ const workspace = (() => {
       }
       const known = enabled.filter(a => Number.isFinite(a.amount))
       const eligible = enabled.filter(a => p.id !== 'quwork' || a.creditsAvailable)
-      return { tab: p.id, name: nameOf(p.id), unit: '积分', ...p, enabled, eligible,
+      return { tab: p.id, name: nameOf(p.id), ...p, enabled, eligible,
         amount: D.sum(known.map(a => a.amount)), spent: spent.get(p.id),
         total: known.length === enabled.length && known.every(a => a.total > 0) ? D.sum(known.map(a => a.total)) : null,
         partial: known.length < enabled.length, errors: enabled.filter(a => a.issue), expiring: D.expiring(enabled, 7) }
@@ -136,7 +136,7 @@ const workspace = (() => {
     const status = unavailable ? '读取失败' : p.errors.length ? p.errors.length + ' 个需检查' : n ? '已启用' : p.accounts.length ? '已停用' : '未连接'
     const ratio = p.total && p.amount != null ? Math.min(100, Math.max(0, p.amount / p.total * 100)) : null
     const meta = [
-      ['已启用', n + ' / ' + p.accounts.length], ['今日消耗', fmt(p.spent)],
+      ['已启用', n + ' / ' + p.accounts.length], ['今日上报消耗', p.spent == null ? '未上报' : fmt(p.spent)],
       ...(p.id === 'quwork' && p.eligible.length ? [['今日签到', signed + ' / ' + p.eligible.length],
         ['7 天内到期', fmt(D.sum(p.expiring.map(e => e.amount)))]] : [])
     ]
@@ -272,7 +272,7 @@ const workspace = (() => {
       b.setAttribute('aria-pressed', b.dataset.pane === pane)
     }
     if (pane === 'summary') {
-      html = '<p class="hint">余额按平台分别合计，仅统计已启用账号。今日消耗仅含上游返回的积分，— 表示未知。</p>' +
+      html = '<p class="hint">余额按来源对应的单位显示；未提供明确单位时统称额度，仅统计已启用账号。今日上报消耗只统计本机请求中上游明确返回的 points_used 或 credits_used；未上报不代表零消耗。</p>' +
         '<div class="provider-grid">' + list.filter(p => p.accounts.length || p.tab !== 'accounts').map(p => providerCard(p, true)).join('') + '</div>'
     } else if (pane === 'expiry') {
       const items = D.expiring(qu.enabled, expiryDays)

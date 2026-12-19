@@ -80,7 +80,9 @@ test('six catalogs, quota, routing, persistence and safe replacement', async t =
   assert.deepEqual(rows.find(m => m.id === 'raccoon/panda').protocols, ['chat', 'messages'])
   assert.deepEqual(rows.find(m => m.id === 'bohrium/lab/a').native, ['chat', 'responses', 'messages'])
   for (const [id, remaining] of Object.entries({ bohrium: 33, krowork: 12, minimax: 5, raccoon: 0, codearts: 11 })) {
-    assert.equal((await reloaded.balance(id)).remaining, remaining)
+    const balance = await reloaded.balance(id)
+    assert.equal(balance.remaining, remaining)
+    assert.equal(balance.unit, { bohrium: '额度', krowork: '积分', minimax: '额度', raccoon: '积分', codearts: '额度' }[id])
     if (id === 'bohrium') assert.equal(last.headers.Authorization, 'Bearer quota-secret')
   }
   await assert.rejects(reloaded.balance('astudio'), { status: 400 })
@@ -102,6 +104,7 @@ test('six catalogs, quota, routing, persistence and safe replacement', async t =
   await assert.rejects(reloaded.resolve('astudio/astro'), { status: 400 })
   await reloaded.manage({ ...config, id: 'astudio', mode: 'hub' })
   assert.equal((await reloaded.balance('astudio')).remaining, 0)
+  assert.equal((await reloaded.balance('astudio')).unit, '额度')
   assert.deepEqual((await reloaded.resolve('astudio/hub')).native, ['responses'])
   await reloaded.manage({ id: 'astudio', action: 'remove' })
   assert.equal(records.length, 5)
@@ -207,7 +210,7 @@ test('gateway forwards SSE, converts Messages, routes mixed pools and masks fail
   assert.equal(billing.ok, false)
   assert.equal(billing.status, 402)
   assert.match(billing.message, /HTTP 402.*积分不足或计费权限受限/)
-  assert.match(billing.balanceHint, /剩余 5 积分/)
+  assert.match(billing.balanceHint, /剩余 5 额度/)
   assert.doesNotMatch(JSON.stringify(billing), /private-billing-response|private-access|额度已耗尽/)
   const status = async () => (await (await call(accounts)).json()).groups.find(g => g.source === source).accounts[0]
   assert.match((await status()).lastError, /计费权限/)

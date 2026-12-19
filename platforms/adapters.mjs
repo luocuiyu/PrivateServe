@@ -103,7 +103,7 @@ export const platforms = {
       const base = config.region === 'global' ? 'https://api.kro.work' : 'https://api.krowork.com'
       const result = await get(base + '/krow/commerce/credit/balance')
       const data = result.data || result
-      return [data.totalCredits]
+      return [data.totalCredits, null, '积分']
     }
   },
   astudio: {
@@ -128,7 +128,7 @@ export const platforms = {
       const rows = (response.data || response).details
       if (!Array.isArray(rows) || !rows.length) return []
       const sum = key => rows.every(r => number(r[key]) != null) ? rows.reduce((total, r) => total + Number(r[key]), 0) : null
-      return [sum('remaining_amount'), sum('granted_amount')]
+      return [sum('remaining_amount'), sum('granted_amount'), '额度']
     }
   },
   raccoon: {
@@ -143,7 +143,7 @@ export const platforms = {
     },
     async quota (get) {
       const data = await get(raccoon + '/points/v1/balance')
-      return [(data.data || data).available_points]
+      return [(data.data || data).available_points, null, '积分']
     }
   },
   codearts: {
@@ -157,7 +157,7 @@ export const platforms = {
     async quota (get) {
       const data = await get(huawei + '/snap-manager/v1/statistics/plugin')
       const metric = data.metrics?.find(m => m.name === 'usageTotalPackageCredit')
-      return [metric?.package_credit_remain, metric?.package_credit_amount]
+      return [metric?.package_credit_remain, metric?.package_credit_amount, '额度']
     }
   }
 }
@@ -253,7 +253,7 @@ export function adapter (config, request) {
       } else fields = await platform.quota(get, config)
       const remaining = number(fields[0])
       if (remaining == null) throw problem(502, '上游未提供余额。')
-      return { remaining, total: number(fields[1]), unit: fields[2] || '积分', updatedAt: Date.now() }
+      return { remaining, total: number(fields[1]), unit: fields[2] || '额度', updatedAt: Date.now() }
     },
     forward (row, protocol, body, signal, version) {
       if (!row.routes[protocol]) throw problem(400, '此模型不支持所选协议。')
