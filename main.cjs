@@ -1,5 +1,5 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, net } = require('electron')
-const { spawn } = require('node:child_process')
+const { spawn, spawnSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -17,7 +17,15 @@ let exitPending = false
 let closeAction = 'tray'
 let trayHintShown = false
 const loginFlag = '--start-in-tray'
+const loginItemName = 'local.luocuiyu.modelgateway'
 const closeActionFile = path.join(app.getPath('userData'), 'window-close.json')
+
+function startupDisabledInWindows() {
+  const result = spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run', '/v', loginItemName], { encoding: 'utf8', windowsHide: true })
+  if (result.status !== 0) return false // A missing approval entry leaves the Run item enabled.
+  const hex = result.stdout.match(/REG_BINARY\s+([0-9a-f]{2})/i)?.[1]
+  return hex === '03' || hex === '07'
+}
 
 function loadCloseAction() {
   try {
@@ -37,10 +45,10 @@ ipcMain.handle('window:auto-start', (event, enabled) => {
   const options = { path: process.execPath, args: [loginFlag] }
   if (enabled !== undefined) {
     if (typeof enabled !== 'boolean') throw Error('不支持的启动设置')
-    app.setLoginItemSettings({ ...options, openAtLogin: enabled, enabled })
+    app.setLoginItemSettings({ ...options, name: loginItemName, openAtLogin: enabled, enabled })
   }
   const state = app.getLoginItemSettings(options)
-  return state.openAtLogin && state.executableWillLaunchAtLogin
+  return state.openAtLogin && !startupDisabledInWindows()
 })
 
 ipcMain.handle('window:close-action', (event, action) => {
