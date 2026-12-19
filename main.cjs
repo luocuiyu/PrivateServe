@@ -27,6 +27,13 @@ function startupDisabledInWindows() {
   return hex === '03' || hex === '07'
 }
 
+function startupRegisteredInWindows(executable) {
+  const result = spawnSync('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', loginItemName], { encoding: 'utf8', windowsHide: true })
+  if (result.status !== 0) return false
+  const command = result.stdout.match(/REG_(?:EXPAND_)?SZ\s+(.+)/i)?.[1]?.trim() || ''
+  return command.toLowerCase() === `"${executable}" ${loginFlag}`.toLowerCase()
+}
+
 function loadCloseAction() {
   try {
     const saved = JSON.parse(fs.readFileSync(closeActionFile, 'utf8'))
@@ -47,8 +54,7 @@ ipcMain.handle('window:auto-start', (event, enabled) => {
     if (typeof enabled !== 'boolean') throw Error('不支持的启动设置')
     app.setLoginItemSettings({ ...options, name: loginItemName, openAtLogin: enabled, enabled })
   }
-  const state = app.getLoginItemSettings(options)
-  return state.openAtLogin && !startupDisabledInWindows()
+  return startupRegisteredInWindows(process.execPath) && !startupDisabledInWindows()
 })
 
 ipcMain.handle('window:close-action', (event, action) => {
