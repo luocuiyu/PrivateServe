@@ -1,8 +1,17 @@
 # PrivateServe
 
-PrivateServe 是 Windows 上的本机模型 API 网关。你可以把 WorkBuddy、QuWork、KroWork 等账号和已有的模型接口接到同一个地址，再让 Claude Code、Codex 等客户端通过它调用模型。
+PrivateServe 是一个模型 API 网关。你可以把多个账号和已有的模型接口接到同一个地址，再让 Claude Code、Codex 等客户端通过它调用模型。支持 Windows 桌面版和 Linux 服务器预览版。
 
-**[下载 Windows x64 安装包](https://github.com/luocuiyu/PrivateServe/releases/latest)**　·　[Gitee 国内分片下载](https://gitee.com/luocuiyu/PrivateServe/releases)　·　[使用教程](#使用教程)　·　[常见问题](#常见问题)　·　[进阶参考](docs/reference.md)　·　[更新记录](https://github.com/luocuiyu/PrivateServe/releases)
+| 版本 | 下载 | 使用指南 |
+| --- | --- | --- |
+| Windows x64 桌面版 | [最新正式版](https://github.com/luocuiyu/PrivateServe/releases/latest) · [Gitee 国内分片](https://gitee.com/luocuiyu/PrivateServe/releases) | [安装与使用](#使用教程) |
+| Linux x86-64 服务器版（预览） | [Docker 离线包与校验值](https://github.com/luocuiyu/PrivateServe/releases/tag/server-v0.19.5-preview.1) | [部署、登录与备份](linux/README.md) |
+
+Linux 版适合在个人服务器上常驻运行。通过浏览器管理账号、API 密钥和模型池，默认通过 SSH 隧道访问管理后台（8781）和模型 API（8780）。QuWork 仅支持模型令牌，暂未适配 KroWork、夸克 KBot、玻尔 CLI 和内嵌 CC Switch。桌面端账号不会自动同步到服务器。
+
+## Windows 桌面版
+
+[使用教程](#使用教程)　·　[常见问题](#常见问题)　·　[进阶参考](docs/reference.md)　·　[更新记录](https://github.com/luocuiyu/PrivateServe/releases)
 
 | 想做什么 | 在哪里操作 |
 | --- | --- |
