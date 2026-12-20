@@ -1,0 +1,26 @@
+name: privateserve
+services:
+  server:
+    image: privateserve-server:local
+    build:
+      context: ..
+      dockerfile: linux/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    ports:
+      - "127.0.0.1:${API_PORT:-8780}:8780"
+      - "127.0.0.1:${ADMIN_PORT:-8781}:8781"
+    environment:
+      API_ORIGIN: ${API_ORIGIN:-http://127.0.0.1:${API_PORT:-8780}}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-http://127.0.0.1:${ADMIN_PORT:-8781}}
+    volumes:
+      - data:/data
+      - secrets:/secrets
+volumes:
+  data:
+  secrets:
