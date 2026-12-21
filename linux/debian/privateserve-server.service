@@ -1,0 +1,29 @@
+[Unit]
+Description=PrivateServe model gateway and management console
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=privateserve-server
+StateDirectoryMode=0700
+WorkingDirectory=/usr/lib/privateserve-server
+Environment=NODE_ENV=production
+EnvironmentFile=-/etc/default/privateserve-server
+ExecStart=/usr/lib/privateserve-server/node linux/serve.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -2,8 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, createHash } from 'node:crypto'
 
+export const inContainer = process.env.PS_CONTAINER === '1'
+const root = inContainer ? '' : '/var/lib/privateserve-server'
+const data = root + '/data'
+export const secrets = root + '/secrets'
+process.env.HOME = data
+for (const dir of [data, secrets]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+
 function secret (name) {
-  const file = '/secrets/' + name
+  const file = path.join(secrets, name)
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' })
   }
@@ -12,9 +19,9 @@ function secret (name) {
   return value
 }
 
-const marker = '/data/.vault-id'
-if (!fs.existsSync('/secrets/vault.key') && fs.existsSync(marker)) {
-  throw Error('Missing /secrets/vault.key. Restore the matching secrets volume.')
+const marker = path.join(data, '.vault-id')
+if (!fs.existsSync(path.join(secrets, 'vault.key')) && fs.existsSync(marker)) {
+  throw Error('Missing ' + secrets + '/vault.key. Restore the matching secrets directory.')
 }
 const key = Buffer.from(secret('vault.key'), 'hex')
 const id = createHash('sha256').update(key).digest('hex')
@@ -26,7 +33,7 @@ export const adminPassword = secret('admin-password')
 export function writePrivate (file, json) {
   const nonce = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', key, nonce)
-  cipher.setAAD(Buffer.from(path.relative('/data', file)))
+  cipher.setAAD(Buffer.from(path.relative(data, file)))
   const bytes = Buffer.concat([nonce, cipher.update(json, 'utf8'), cipher.final(), cipher.getAuthTag()])
   const temp = file + '.' + randomUUID() + '.tmp'
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
@@ -39,7 +46,7 @@ export function writePrivate (file, json) {
 export function readPrivate (file) {
   const bytes = fs.readFileSync(file)
   const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12))
-  decipher.setAAD(Buffer.from(path.relative('/data', file)))
+  decipher.setAAD(Buffer.from(path.relative(data, file)))
   decipher.setAuthTag(bytes.subarray(-16))
   return Buffer.concat([decipher.update(bytes.subarray(12, -16)), decipher.final()]).toString('utf8')
 }

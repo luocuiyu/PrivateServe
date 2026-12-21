@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { adminPassword } from './storage.mjs'
+import { adminPassword, inContainer, secrets } from './storage.mjs'
 
 process.umask(0o077)
 function origin (name, port) {
@@ -13,20 +13,28 @@ function origin (name, port) {
   }
   return url
 }
-const admin = origin('ADMIN_ORIGIN', 8781)
-const api = origin('API_ORIGIN', 8780)
+function port (name, fallback) {
+  const n = Number(process.env[name] || fallback)
+  if (!Number.isInteger(n) || n < 1024 || n > 65535) throw Error('Invalid ' + name)
+  return n
+}
+const host = inContainer ? '0.0.0.0' : '127.0.0.1'
+const adminPort = port('ADMIN_PORT', 8781)
+const apiPort = port('API_PORT', 8780)
+const admin = origin('ADMIN_ORIGIN', adminPort)
+const api = origin('API_ORIGIN', apiPort)
+if (apiPort === adminPort) throw Error('API_PORT and ADMIN_PORT must differ')
 if (api.origin === admin.origin) throw Error('Use separate API and management origins')
 const secure = admin.protocol === 'https:'
 const cookie = secure ? '__Host-ps-admin' : 'ps-admin'
-const loginPage = readFileSync(new URL('./login.html', import.meta.url), 'utf8')
+const loginPage = readFileSync(new URL('./login.html', import.meta.url), 'utf8').replace('/secrets/', secrets + '/')
 const sessions = new Map()
 const lifetime = 8 * 60 * 60
 let failures = 0
 let resetAt = 0
 
-// The gateway and embedded providers remain on the container's private loopback.
-process.env.LOCAL_MODEL_GATEWAY_PORT = '18780'
-await import('../server.mjs')
+// On a native host loopback is shared with other users. Authenticate internal hops.
+const { internalKey, gatewayPort } = await import('../server.mjs')
 
 function reply (res, code, error) {
   res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error }))
@@ -67,13 +75,13 @@ async function signIn (req, res) {
 
 // Never forward cookies, client-supplied internal attempt IDs or proxy headers.
 function forward (req, res, isAPI, health = false) {
-  const headers = {}
+  const headers = { 'x-privateserve-internal': internalKey }
   for (const name of ['content-type', 'content-length', 'accept', ...(isAPI
     ? ['authorization', 'x-api-key', 'anthropic-version', 'anthropic-beta'] : [])]) {
     if (req.headers[name] !== undefined) headers[name] = req.headers[name]
   }
   const upstream = http.request({
-    hostname: '127.0.0.1', port: 18780, method: req.method, path: req.url, headers
+    hostname: '127.0.0.1', port: gatewayPort, method: req.method, path: req.url, headers
   }, response => {
     if (health) {
       response.resume()
@@ -148,6 +156,6 @@ function adminHandler (req, res) {
   reply(res, 404, 'Unknown console endpoint')
 }
 
-http.createServer(apiHandler).listen(8780, '0.0.0.0')
-http.createServer(adminHandler).listen(8781, '0.0.0.0')
+http.createServer(apiHandler).listen(apiPort, host)
+http.createServer(adminHandler).listen(adminPort, host)
 console.log('PrivateServe Server • Console ' + admin.origin + ' • API ' + api.origin + '/v1')

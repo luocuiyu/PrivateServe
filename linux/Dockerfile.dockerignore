@@ -4,6 +4,12 @@
 !linux/storage.mjs
 !linux/check.mjs
 !linux/login.html
+!linux/debian/build.sh
+!linux/debian/privateserve-server.service
+!linux/debian/default
+!linux/debian/postinst
+!linux/debian/prerm
+!linux/debian/postrm
 !package.json
 !config.json
 !server.mjs

@@ -16,14 +16,23 @@ function adapt (file, edits) {
 
 // Keep the internal gateway private even if the desktop config is edited.
 const { defaultRegion, aliases } = JSON.parse(read('config.json'))
-fs.writeFileSync('config.json', JSON.stringify({ host: '127.0.0.1', port: 18780, defaultRegion, aliases }))
+fs.writeFileSync('config.json', JSON.stringify({ host: '127.0.0.1', port: 0, defaultRegion, aliases }))
 fs.writeFileSync('quwork-adapter/vault.mjs', "export { createVault } from '../linux/storage.mjs'\n")
 adapt('server.mjs', [
+  [/const server = http\.createServer\(\(req, res\) => \{/g,
+    "export const internalKey = randomBytes(32).toString('hex')\n$&\n  if (req.headers['x-privateserve-internal'] !== internalKey) return res.writeHead(403).end()"],
+  [/'X-PrivateServe-Attempt': id/g, "'x-privateserve-internal': internalKey, $&"],
+  [/server\.listen\(CONFIG\.port, CONFIG\.host, \(\) => \{/g, "$&\n  CONFIG.port = server.address().port"],
   [/^import fs from 'node:fs'$/gm, "$&\nimport { readPrivate, writePrivate } from './linux/storage.mjs'"],
   [/fs\.readFileSync\((file|cred\.file|AMD_KEY_PATH|EXTERNAL_UPSTREAMS_PATH), 'utf8'\)/g, 'readPrivate($1)', 5],
   [/^  const temp = .*AMD_KEY_PATH.*\n.*\n  fs\.renameSync\(temp, AMD_KEY_PATH\)$/gm, '  writePrivate(AMD_KEY_PATH, JSON.stringify({ key }))'],
   [/^  const temp = .*EXTERNAL_UPSTREAMS_PATH.*\n.*\n  fs\.renameSync\(temp, EXTERNAL_UPSTREAMS_PATH\)$/gm, '  writePrivate(EXTERNAL_UPSTREAMS_PATH, JSON.stringify(entries))'],
   [/fs\.writeFileSync\((path\.join\(dir, .*?\)|cred\.file|file), .*JSON\.stringify\(doc,.*$/gm, 'writePrivate($1, JSON.stringify(doc))', 3]
+])
+fs.appendFileSync('server.mjs', "\nimport { once as waitForGateway } from 'node:events'\nawait waitForGateway(server, 'listening')\nexport const gatewayPort = CONFIG.port\n")
+adapt('free-llm-router/router/src/server.js', [
+  [/const server = http\.createServer\(async \(req, res\) => \{/g,
+    "$&\n    if (!cfg.api_key || !safeEqual(bearer(req), cfg.api_key)) return res.writeHead(403).end()"]
 ])
 // Do not silently ship a new plaintext credential write after a gateway update.
 assert.doesNotMatch(read('server.mjs'), /fs\.writeFileSync\(.*(?:JSON\.stringify\((?:entries|doc|\{ key)|vaultRoot)/)

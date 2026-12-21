@@ -1,0 +1,6 @@
+# PrivateServe listens on 127.0.0.1 only. Restart the service after changes.
+API_PORT=8780
+ADMIN_PORT=8781
+# For HTTPS reverse proxies, set the corresponding external origin.
+# API_ORIGIN=https://api.example.com
+# ADMIN_ORIGIN=https://console.example.com
