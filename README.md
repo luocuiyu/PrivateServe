@@ -5,13 +5,13 @@ PrivateServe 是一个模型 API 网关。你可以把多个账号和已有的�
 | 版本 | 下载 | 使用指南 |
 | --- | --- | --- |
 | Windows x64 桌面版 | [最新正式版](https://github.com/luocuiyu/PrivateServe/releases/latest) · [Gitee 国内分片](https://gitee.com/luocuiyu/PrivateServe/releases) | [安装与使用](#使用教程) |
-| Debian 12 amd64 桌面版（预览 2） | [从源码构建桌面 .deb](linux/README.md#build-deb) | [图形界面与 CC Switch](linux/README.md#desktop) |
-| Debian 12 amd64 服务器版（预览） | **[下载预览 1 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb)** · [校验值与发行说明](https://github.com/luocuiyu/PrivateServe/releases/tag/server-deb-v0.19.5-preview.1) | [APT 安装与 systemd 管理](linux/README.md#debian) |
+| Debian 12 amd64 桌面版（预览 2） | **[下载桌面版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Desktop-0.19.5-preview2-amd64.deb)** | [图形界面与 CC Switch](linux/README.md#desktop) |
+| Debian 12 amd64 服务器版（预览 2） | **[下载服务器版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Server-0.19.5-preview2-amd64.deb)** | [APT 安装与 systemd 管理](linux/README.md#debian) |
 | Linux x86-64 Docker 版（预览） | [Docker 离线包与校验值](https://github.com/luocuiyu/PrivateServe/releases/tag/server-v0.19.5-preview.1) | [Docker Compose 部署](linux/README.md#docker) |
 
-**Linux 预览 2 有两个独立安装包**，可在同一台机器上共存。桌面版从应用菜单打开，API 端口为 18780，随包提供独立窗口的 CC Switch。服务器版通过 systemd 常驻运行，使用浏览器管理（8781），API 端口为 8780。两个版本的账号、密钥、模型池各自独立，均自带 Node.js。上表的服务器下载链接仍为预览 1，预览 2 请使用[构建与安装指南](linux/README.md)中的对应包。
+**Linux 预览 2 有两个独立安装包**，可在同一台机器上共存。桌面版从应用菜单打开，API 端口为 18780，随包提供独立窗口的 CC Switch。服务器版通过 systemd 常驻运行，使用浏览器管理（8781），API 端口为 8780。两个版本的账号、密钥、模型池各自独立，均自带 Node.js。[校验文件](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/SHA256SUMS) · [发行说明](https://github.com/luocuiyu/PrivateServe/releases/tag/linux-v0.19.5-preview.2) · [安装与升级指南](linux/README.md)
 
-服务器版的 QuWork 仅支持模型令牌，暂未适配 KroWork、夸克 KBot、玻尔 CLI 和内嵌 CC Switch。桌面端账号不会自动同步到服务器。
+两个 .deb 均包含玻尔 CLI，支持 KroWork 国内版和国际版浏览器登录。服务器版的 QuWork 使用模型令牌，可另填同一账号的访问令牌启用积分与签到。Web 后台可向浏览器所在电脑的 CC Switch 发起导入。夸克 KBot 暂无 Linux 原生登录。
 
 ## Windows 桌面版
 

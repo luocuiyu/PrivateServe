@@ -1,13 +1,15 @@
 # PrivateServe Linux · 0.19.5 预览 2
 
-桌面版和服务器版可单独安装，也可以装在同一台机器上。预览 2 可[从源码构建](#build-deb)，也可以使用已生成的本地安装包，目标系统为 Debian 12 amd64。先用 `uname -m` 确认输出为 `x86_64`。Windows 安装包和数据不受影响。
+桌面版和服务器版可单独安装，也可以装在同一台机器上。可直接下载下表中的安装包，或[从源码构建](#build-deb)。目标系统为 Debian 12 amd64。先用 `uname -m` 确认输出为 `x86_64`。Windows 安装包和数据不受影响。
 
 | 场景 | 安装包 | 入口 | 模型 API |
 | --- | --- | --- | --- |
-| 有图形环境的 Linux 电脑 | [Desktop](#desktop) | 应用菜单中的 PrivateServe | `http://127.0.0.1:18780/v1` |
-| 使用 systemd 的服务器 | [Server](#debian) | [Web 管理后台](http://127.0.0.1:8781/) | `http://127.0.0.1:8780/v1` |
+| 有图形环境的 Linux 电脑 | [桌面版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Desktop-0.19.5-preview2-amd64.deb) | 应用菜单中的 PrivateServe | `http://127.0.0.1:18780/v1` |
+| 使用 systemd 的服务器 | [服务器版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Server-0.19.5-preview2-amd64.deb) | [Web 管理后台](http://127.0.0.1:8781/) | `http://127.0.0.1:8780/v1` |
 
 两包均带 Node.js 和玻尔 CLI。桌面版另带 Electron 及 CC Switch。两个实例的账号、模型池、用量和密钥独立保存。模型调用需能访问相关上游。
+
+**安装前校验**　将 [SHA256SUMS](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/SHA256SUMS) 与所选 .deb 放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS`。确认所选文件显示 OK 后，再按[桌面版](#desktop)或[服务器版](#debian)步骤安装。
 
 <a id="desktop"></a>
 
@@ -26,11 +28,11 @@ privateserve-desktop
 
 ## 服务器版
 
-以下为已公开的旧预览包。需要新版 Web 功能时请使用下方预览 2 安装命令。
+原生 .deb 已更新至预览 2。Docker 离线包仍为预览 1，使用新版 Web 功能可选择原生包或从源码构建镜像。
 
 | 服务器环境 | 预览包 | 操作 |
 | --- | --- | --- |
-| Debian 12 amd64，使用 systemd | [原生 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb) | [APT 安装](#debian) |
+| Debian 12 amd64，使用 systemd | [原生 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Server-0.19.5-preview2-amd64.deb) | [APT 安装](#debian) |
 | Linux amd64，已安装 Docker Engine 和 Compose v2 | [Docker 离线包](https://github.com/luocuiyu/PrivateServe/releases/tag/server-v0.19.5-preview.1) | [Compose 部署](#docker) |
 
 服务器的两种部署方式任选其一。两者默认都使用 8780 和 8781 端口，配置和账号数据各自独立。切换安装方式时，请先备份并停止原服务。
