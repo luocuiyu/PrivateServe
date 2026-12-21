@@ -7,6 +7,25 @@ import http from 'node:http'
 import fs from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { selectRelease } from './releases.mjs'
+
+test('Linux updates require a matching edition, verified URL and digest', () => {
+  const asset = name => ({
+    name, state: 'uploaded', digest: 'sha256:' + 'f'.repeat(64),
+    browser_download_url: 'https://github.com/luocuiyu/PrivateServe/releases/download/test/' + name
+  })
+  const desktop = asset('PrivateServe-Desktop-99.1.0-preview3-amd64.deb')
+  const server = asset('PrivateServe-Server-99.1.0-preview4-amd64.deb')
+  const releases = [{ tag_name: 'test', assets: [desktop, server, asset('PrivateServe.exe')] }]
+  assert.equal(selectRelease('Desktop', releases).update.name, desktop.name)
+  assert.equal(selectRelease('Server', releases).update.name, server.name)
+  assert.equal(selectRelease('Docker', releases).update, null)
+  desktop.browser_download_url = 'https://example.org/' + desktop.name
+  server.digest = ''
+  assert.equal(selectRelease('Desktop', releases).update, null)
+  assert.equal(selectRelease('Server', releases).update, null)
+})
+
 const admin = 'http://127.0.0.1:8781'
 const api = 'http://127.0.0.1:8780'
 const dir = '/data/.local-model-gateway/'
@@ -57,6 +76,16 @@ test('Linux gateway with isolated volumes and simulated upstream', { timeout: 30
     assert.equal((await signIn('invalid')).status, 401)
     assert.equal((await signIn(password, 'https://example.org')).status, 403)
     assert.equal((await consoleRequest('/admin/keys', cookie, {}, 'https://example.org')).status, 403)
+    assert.equal((await fetch(admin + '/linux.js')).status, 401)
+    assert.equal((await fetch(admin + '/admin/linux-router-keys')).status, 401)
+    const providers = await (await consoleRequest('/admin/linux-router-keys', cookie)).json()
+    assert.ok(providers.length && providers.every(p => p.id && Array.isArray(p.keys)))
+    assert.equal((await consoleRequest('/admin/linux-router-keys', cookie, { provider: 'invalid' })).status, 400)
+    assert.match(await (await consoleRequest('/linux.js', cookie)).text(), /ccswitch:\/\/v1\/import/)
+    assert.match(await (await consoleRequest('/server-config.js', cookie)).text(), /"linuxEdition":"Docker"/)
+    assert.equal((await fetch(admin + '/oauth/krowork/result')).status, 200)
+    assert.equal((await fetch(admin + '/oauth/krowork/cn/callback?state=invalid')).status, 400)
+    assert.equal((await fetch(api + '/oauth/krowork/result')).status, 404)
     const other = (await signIn(password)).headers.get('set-cookie').split(';')[0]
     await consoleRequest('/logout', other, {})
     assert.equal((await consoleRequest('/admin/keys', other)).status, 401)

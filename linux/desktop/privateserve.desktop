@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PrivateServe
+Comment=Local model gateway and CC Switch
+Comment[zh_CN]=本机模型网关与客户端管理
+Exec=/usr/bin/privateserve-desktop
+Icon=privateserve-desktop
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=PrivateServe
+StartupNotify=true

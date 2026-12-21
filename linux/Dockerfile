@@ -1,13 +1,27 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /opt/privateserve
 COPY . .
-RUN mv linux/debian /packaging && PS_IMAGE_BUILD=1 node linux/prepare.mjs && node --check server.mjs
+RUN mv linux/debian /packaging && PS_IMAGE_BUILD=1 node linux/prepare.mjs && node --check server.mjs && node --check linux/linux.js
+RUN mkdir /desktop && mv linux/desktop/* cc-switch.cjs CC-Switch-LICENSE.txt quwork-*.cjs quwork-authorization.html tray.png /desktop/
 
-FROM build AS package
+FROM build AS native
+COPY --from=psassets /bohr.tgz /tmp/bohr.tgz
+RUN tar -xzf /tmp/bohr.tgz --strip-components=2 package/bin/bohr && chmod 0755 bohr && ./bohr --version
+
+FROM native AS package
 RUN sh /packaging/build.sh
 
 FROM scratch AS deb
 COPY --from=package /out/ /
+
+FROM native AS gui-package
+COPY --from=psassets /electron/ /electron/
+COPY --from=psassets /cc.deb /tmp/cc.deb
+COPY --from=psassets /magpie/ node_modules/magpie-krowork/
+RUN sh /desktop/build.sh
+
+FROM scratch AS desktop
+COPY --from=gui-package /out/ /
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /opt/privateserve

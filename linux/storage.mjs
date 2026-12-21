@@ -3,7 +3,8 @@ import path from 'node:path'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, createHash } from 'node:crypto'
 
 export const inContainer = process.env.PS_CONTAINER === '1'
-const root = inContainer ? '' : '/var/lib/privateserve-server'
+export const desktop = Boolean(process.send && process.env.PS_DESKTOP_HOME)
+const root = desktop ? process.env.PS_DESKTOP_HOME : inContainer ? '' : '/var/lib/privateserve-server'
 const data = root + '/data'
 export const secrets = root + '/secrets'
 process.env.HOME = data

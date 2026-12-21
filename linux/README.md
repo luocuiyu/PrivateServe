@@ -1,13 +1,39 @@
-# PrivateServe Linux 服务器版 · 预览
+# PrivateServe Linux · 0.19.5 预览 2
 
-面向个人云服务器的单管理员网关。预构建包适用于 Linux x86-64（amd64），无需安装桌面环境、全局 Node.js 或 Windows 客户端。请先用 `uname -m` 确认架构，使用模型还需要服务器能访问对应上游。
+桌面版和服务器版可单独安装，也可以装在同一台机器上。预览 2 可[从源码构建](#build-deb)，也可以使用已生成的本地安装包，目标系统为 Debian 12 amd64。先用 `uname -m` 确认输出为 `x86_64`。Windows 安装包和数据不受影响。
+
+| 场景 | 安装包 | 入口 | 模型 API |
+| --- | --- | --- | --- |
+| 有图形环境的 Linux 电脑 | [Desktop](#desktop) | 应用菜单中的 PrivateServe | `http://127.0.0.1:18780/v1` |
+| 使用 systemd 的服务器 | [Server](#debian) | [Web 管理后台](http://127.0.0.1:8781/) | `http://127.0.0.1:8780/v1` |
+
+两包均带 Node.js 和玻尔 CLI。桌面版另带 Electron 及 CC Switch。两个实例的账号、模型池、用量和密钥独立保存。模型调用需能访问相关上游。
+
+<a id="desktop"></a>
+
+## 桌面版
+
+在安装包所在目录执行以下命令。请通过当前桌面用户启动应用，勿用 sudo 启动图形程序。
+
+```sh
+sudo apt install ./PrivateServe-Desktop-0.19.5-preview2-amd64.deb
+privateserve-desktop
+```
+
+- 安装后也可从应用菜单启动。初次进入「来源与账号」登录或添加上游。在「模型广场」测试模型，进入「CC Switch」选择客户端与模型，确认导入。也可在「API 密钥」生成密钥，手动填写上表的 OpenAI 兼容地址。Anthropic 地址去掉末尾的 `/v1`。
+- 本地网关使用 18780，窗口使用 18781。程序通过独立会话自动登录。默认关闭窗口后保留托盘，登录系统时自启默认关闭。可在「界面设置」修改。没有托盘图标时从应用菜单再次启动即可显示窗口。
+- 退出后备份 `${XDG_CONFIG_HOME:-$HOME/.config}/PrivateServe/gateway/`，保留其中的 data 和 secrets。升级前先退出程序。卸载用 `sudo apt remove privateserve-desktop`，用户配置和 CC Switch 已写入的客户端配置会保留。
+
+## 服务器版
+
+以下为已公开的旧预览包。需要新版 Web 功能时请使用下方预览 2 安装命令。
 
 | 服务器环境 | 预览包 | 操作 |
 | --- | --- | --- |
 | Debian 12 amd64，使用 systemd | [原生 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb) | [APT 安装](#debian) |
 | Linux amd64，已安装 Docker Engine 和 Compose v2 | [Docker 离线包](https://github.com/luocuiyu/PrivateServe/releases/tag/server-v0.19.5-preview.1) | [Compose 部署](#docker) |
 
-以下两种方式任选其一。两者默认都使用 8780 和 8781 端口，配置和账号数据各自独立。切换安装方式时，请先备份并停止原服务。
+服务器的两种部署方式任选其一。两者默认都使用 8780 和 8781 端口，配置和账号数据各自独立。切换安装方式时，请先备份并停止原服务。
 
 ## 1. 启动服务
 
@@ -15,7 +41,17 @@
 
 ### 使用 Debian 安装包
 
-已在 Debian 12 amd64 验证。其他系统请先确认架构、systemd 和软件包依赖。将下载的文件上传到服务器，或在服务器上直接下载。已有文件可跳过第一行。
+在服务器的安装包目录中执行以下命令。已安装预览 1 的用户请先按下文备份，使用同一包名升级可保留配置和数据。
+
+```sh
+sudo apt install ./PrivateServe-Server-0.19.5-preview2-amd64.deb
+sudo systemctl enable --now privateserve-server
+```
+
+接下来[读取密码并登录](#login)。本机没有桌面环境也能运行。
+
+<details>
+<summary>仅需使用旧版时，下载并校验已发布的预览 1</summary>
 
 ```bash
 curl -fLO 'https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb'
@@ -23,7 +59,11 @@ echo '63c0814793abcd9701eae2abc38186eb9a9456c70d8cf4519b535d649e0a1d5a  PrivateS
 sudo apt install ./PrivateServe-Server-0.19.5-preview1-amd64.deb
 ```
 
-[发行说明与 SHA-256](https://github.com/luocuiyu/PrivateServe/releases/tag/server-deb-v0.19.5-preview.1)。校验失败时停止安装并重新下载。安装后服务默认开机自启，使用 systemd 分配的非特权用户运行。管理后台与模型 API 只监听服务器回环地址。
+[发行说明与 SHA-256](https://github.com/luocuiyu/PrivateServe/releases/tag/server-deb-v0.19.5-preview.1)。校验失败时停止安装并重新下载。
+
+</details>
+
+安装后服务默认开机自启，使用 systemd 分配的非特权用户运行。管理后台与模型 API 只监听服务器回环地址。
 
 如果端口被占用，用 `sudoedit /etc/default/privateserve-server` 设置 `API_PORT=19780` 和 `ADMIN_PORT=19781`，然后执行 `sudo systemctl restart privateserve-server`。如果系统策略阻止安装时自动启动，可运行 `sudo systemctl enable --now privateserve-server`。接下来直接[查看密码并登录](#login)。
 
@@ -47,7 +87,7 @@ cd linux
 docker compose up -d --build --wait
 ```
 
-**同时使用桌面端**　默认 API 端口 8780 可能已被桌面端占用。可在服务器首次启动前执行 `cp .env.example .env`，改用 19780 和 19781。已启动的服务修改后执行 `docker compose up -d --no-build --wait`。下面的端口也要同步替换。
+**端口冲突**　如果服务器的 8780 已被其他服务占用，可在服务器首次启动前执行 `cp .env.example .env`，改用 19780 和 19781。已启动的服务修改后执行 `docker compose up -d --no-build --wait`。下面的端口也要同步替换。
 
 <a id="login"></a>
 
@@ -149,21 +189,30 @@ docker compose exec server node -e "require('fs').writeFileSync('/secrets/admin-
 docker compose restart server
 ```
 
+<a id="build-deb"></a>
+
 ## 从源码构建 .deb
 
 在项目根目录使用支持 BuildKit 的 Docker 构建。此步骤只针对打包者，安装预构建的 .deb 无需 Docker。
 
 ```sh
-docker build --platform linux/amd64 -f linux/Dockerfile --target deb --output type=local,dest=./linux/dist .
+# 准备 Python 3、curl 和 Docker BuildKit。桌面打包还需要 npm。
+npm ci --ignore-scripts
+python3 linux/package.py both
+# 只构建一个包时，将 both 换为 desktop 或 server。单独构建 server 时可跳过 npm。
 ```
 
 输出目录为 `linux/dist/`。打包阶段只处理构建环境中的源码副本。安装包自带的 Node.js 运行时随服务器版安装包更新。
 
 ## 预览版范围与自检
 
-- 提供 Web 后台、账号与上游管理、API Key、模型目录、模型池、用量统计和健康检查。WorkBuddy 保留登录和导入入口，MiniMax Code 和 CodeArts 保留设备授权入口。真实授权与额度受上游和服务器网络环境影响。Windows 账号数据不会自动迁移。
-- QuWork 当前使用模型令牌，无法完成桌面网页登录、查询积分或签到。暂未提供夸克 KBot、KroWork 本机回调、玻尔 CLI、宿主机 OpenCode、内嵌 CC Switch 和桌面更新功能。
-- 服务器构建仅在镜像副本中适配存储和界面。若网关源码变更导致适配检查报错，请检查 `prepare.mjs` 报告的匹配项。服务器开发不需要改桌面打包配置。
+- 两版提供来源与账号、模型广场、模型池、积分中心、用量统计、服务健康、API 密钥、CC Switch 快速接入及界面设置。WorkBuddy 保留国内和国际登录，MiniMax Code 和 CodeArts 保留设备授权。真实可用性受上游和网络影响。
+- **CC Switch**　桌面版使用随包提供的独立窗口。服务器后台通过 `ccswitch://` 请求浏览器所在电脑的 CC Switch 导入，需在该电脑安装并注册协议，保持 API 隧道可用。专用密钥通过系统链接传递，其他本地进程可能看到链接。只在可信电脑上操作，取消或未打开时请在 CC Switch 页撤销该密钥。
+- **QuWork**　桌面版支持独立网页登录。Web 版填写自己的模型令牌，有同一账号的有效访问令牌时可选填积分授权，启用查询和签到。仅有模型令牌时不能查积分。
+- **KroWork**　原生包支持国内、国际浏览器登录。远程管理原生服务器时，在浏览器所在电脑另开终端运行 `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:17321:127.0.0.1:17321 user@host`，授权完成后可关闭。端口需空闲。短信与邮箱登录仅桌面版国内账号提供。Docker 版需使用获准的应用配置及与登录页一致的回调地址。
+- **平台差异**　夸克 KBot 依赖 Windows 夸克客户端，Linux 暂无原生登录。可在「扩展上游」选「另一台 PrivateServe」，将示例地址改为自行搭建的、仅开放模型 API 的受保护地址，填写该网关生成的密钥。不要将 Windows 管理接口暴露到公网。OpenCode 需额外安装到运行环境可用的 PATH。Docker 镜像不内置玻尔 CLI。
+- **软件更新**　检查 GitHub 对应的 Linux 发行文件。桌面版下载后校验 SHA-256，使用系统安装器升级。Web 版下载到浏览器所在电脑，核对校验值后再按所用方式部署。暂不提供 Windows 版的 Gitee 分片更新和内嵌管理器。
+- 构建只修改镜像里的副本。若源码变更导致检查失败，请检查 `prepare.mjs` 报告的匹配项。
 - 在加载或构建镜像后，可运行以下断网自检。它使用临时卷和模拟上游，不读取生产账号。
 
 ```sh

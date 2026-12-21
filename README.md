@@ -1,14 +1,15 @@
 # PrivateServe
 
-PrivateServe 是一个模型 API 网关。你可以把多个账号和已有的模型接口接到同一个地址，再让 Claude Code、Codex 等客户端通过它调用模型。支持 Windows 桌面版和 Linux 服务器预览版。
+PrivateServe 是一个模型 API 网关。你可以把多个账号和已有的模型接口接到同一个地址，再让 Claude Code、Codex 等客户端通过它调用模型。支持 Windows 桌面版，另提供独立的 Linux 桌面版与服务器版预览构建。
 
 | 版本 | 下载 | 使用指南 |
 | --- | --- | --- |
 | Windows x64 桌面版 | [最新正式版](https://github.com/luocuiyu/PrivateServe/releases/latest) · [Gitee 国内分片](https://gitee.com/luocuiyu/PrivateServe/releases) | [安装与使用](#使用教程) |
-| Debian 12 amd64 服务器版（预览） | **[下载 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb)** · [校验值与发行说明](https://github.com/luocuiyu/PrivateServe/releases/tag/server-deb-v0.19.5-preview.1) | [APT 安装与 systemd 管理](linux/README.md#debian) |
+| Debian 12 amd64 桌面版（预览 2） | [从源码构建桌面 .deb](linux/README.md#build-deb) | [图形界面与 CC Switch](linux/README.md#desktop) |
+| Debian 12 amd64 服务器版（预览） | **[下载预览 1 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/server-deb-v0.19.5-preview.1/PrivateServe-Server-0.19.5-preview1-amd64.deb)** · [校验值与发行说明](https://github.com/luocuiyu/PrivateServe/releases/tag/server-deb-v0.19.5-preview.1) | [APT 安装与 systemd 管理](linux/README.md#debian) |
 | Linux x86-64 Docker 版（预览） | [Docker 离线包与校验值](https://github.com/luocuiyu/PrivateServe/releases/tag/server-v0.19.5-preview.1) | [Docker Compose 部署](linux/README.md#docker) |
 
-Linux 版适合在个人服务器上常驻运行。**Debian 12 用户可以直接安装 .deb**，包内自带 Node.js，安装后由 systemd 启动服务，无需 Docker。两种服务器部署方式任选其一，默认通过 SSH 隧道访问管理后台（8781）和模型 API（8780）。详见[首次登录与客户端设置](linux/README.md#login)。
+**Linux 预览 2 有两个独立安装包**，可在同一台机器上共存。桌面版从应用菜单打开，API 端口为 18780，随包提供独立窗口的 CC Switch。服务器版通过 systemd 常驻运行，使用浏览器管理（8781），API 端口为 8780。两个版本的账号、密钥、模型池各自独立，均自带 Node.js。上表的服务器下载链接仍为预览 1，预览 2 请使用[构建与安装指南](linux/README.md)中的对应包。
 
 服务器版的 QuWork 仅支持模型令牌，暂未适配 KroWork、夸克 KBot、玻尔 CLI 和内嵌 CC Switch。桌面端账号不会自动同步到服务器。
 

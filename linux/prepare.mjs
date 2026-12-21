@@ -36,44 +36,94 @@ adapt('free-llm-router/router/src/server.js', [
 ])
 // Do not silently ship a new plaintext credential write after a gateway update.
 assert.doesNotMatch(read('server.mjs'), /fs\.writeFileSync\(.*(?:JSON\.stringify\((?:entries|doc|\{ key)|vaultRoot)/)
-const { version } = JSON.parse(read('package.json'))
+
+adapt('server.mjs', [
+  [/async function freeLlmRequest \(/g, 'export $&'],
+  [/connected\.accounts\.manage\(input, CONFIG\.port\)/g, 'connected.accounts.manage(input, Number(process.env.PS_CALLBACK_PORT))'],
+  [/path\.join\(os\.tmpdir\(\), 'local-model-gateway-opencode'\)/g, "path.join(DATA_DIR, 'opencode-workdir')"]
+])
+adapt('platforms/bohrium.mjs', [
+  [/const bundled = [\s\S]*?const executable = .*$/gm, "const executable = fileURLToPath(new URL('../bohr', import.meta.url))"],
+  [/未安装 Windows x64 版玻尔 CLI/g, '此安装包未内置 Linux 版玻尔 CLI']
+])
+adapt('external-upstreams.mjs', [
+  [/export const UPSTREAM_PRESETS = \[/g, "$&\n  { id: 'remote', name: '另一台 PrivateServe（含夸克 KBot）', baseUrl: 'http://127.0.0.1:19782/v1' },"]
+])
+// Share the Windows client's validated provider schema, without its native window host.
+const cc = read('cc-switch.cjs')
+const schema = cc.slice(cc.indexOf('const clients ='), cc.indexOf('async function sendProvider'))
+assert.match(schema, /function provider\(/)
+fs.writeFileSync('linux/linux.js', "(()=>{\nconst gateway=window.serverAPI\n"+schema+read('linux/linux.js')+"\n})()\n")
 adapt('index.html', [
-  [/本机模型控制台/g, '服务器控制台'],
-  [/本机模型服务/g, 'Linux 服务器'],
-  [/<a href="#updates" id="app-version">.*?<\/small>/g, '<small id="app-version">Server v' + version + '</small>'],
-  [/<div class="view-head-right">/g, '$&<form method="post" action="/logout"><button class="btn" type="submit">退出登录</button></form>'],
+  [/本机模型控制台/g, '控制台'],
+  [/本机模型服务/g, '<span id="linux-edition">Linux</span>'],
+  [/<a href="#updates" id="app-version">.*?<\/small>/g, '<a href="#updates" id="app-version">PrivateServe</a>'],
+  [/<div class="view-head-right">/g, '$&<form method="post" action="/logout" id="linux-logout"><button class="btn" type="submit">退出登录</button></form>'],
   [/const base = location.origin/g, 'const base = window.serverAPI'],
-  [/<\/head>/g, `<script src="/server-config.js"></script>
-  <style>a[href="#updates"],a[href="#switch"],#free-llm-settings,#kbot-connect,#kbot-refresh,#kbot-download,
-    [data-source-view="kbot"],[data-source-tab="kbot"],.source-row:has(#opencode-detail),
-    [data-pane="expiry"],label:has(#quwork-auto),details:has(a[href="#settings"]) {display:none!important}</style>
+  [/<\/head>/g, `<script src="/server-config.js"></script><script src="/linux.js"></script>
+  <style>#kbot-connect,#kbot-refresh,#kbot-download,[data-source-view="kbot"],[data-source-tab="kbot"],
+    .update-channel,#cc-configure,.update-links a[href*="gitee"] {display:none!important}
+    .cc-tabs:has([hidden]) {display:none}
+    #cc-manager {color:var(--accent-ink)}
+    #linux-keys {margin-top:18px;overflow-wrap:anywhere}
+    #linux-keys article, #router-keys article {display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);padding:12px 0}
+    #router-dialog form {display:grid;gap:12px}
+    #router-dialog .hint {margin:0;overflow-wrap:anywhere}
+    #router-dialog :is(#router-keys,#router-status):empty {display:none}
+    #quwork-manual #quwork-form {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+    #quwork-form button {grid-column:2;justify-self:end}
+    @media (max-width:760px) {
+      #quwork-manual #quwork-form {grid-template-columns:minmax(0,1fr)}
+      #quwork-form button {grid-column:1;justify-self:stretch}
+    }
+    #linux-keys article:last-child {padding-bottom:0}
+    #linux-keys small {display:block;color:var(--ink-2)}
+    #linux-keys button {white-space:nowrap}
+    #linux-download {overflow-wrap:anywhere}
+    .cc-preview code {overflow-wrap:anywhere}
+    html:not(.native) details:has(a[href="#settings"]) {display:none}
+    </style>
 </head>`],
-  [/'keys','switch','updates','guide'/g, "'keys','guide'"],
   [/const data=await r\.json\(\);if\(!r.ok\)/g, "if(r.status===401 && r.headers.get('X-Session-Expired')) location.replace('/login');$&"],
-  [/地址只监听 <code>127\.0\.0\.1<\/code>，不会暴露到局域网。/g, '请使用客户端能访问的服务器 API 地址。'],
-  [/Base URL 只监听本机地址 <code>127\.0\.0\.1<\/code>。/g, '客户端使用 API 端口，管理后台使用独立的登录端口。'],
-  [/内嵌 CC Switch 与主界面同步。选择「跟随系统」后，两者会随 Windows 配色切换。/g, '选择「跟随系统」后，界面随浏览器配色切换。'],
-  [/由当前 Windows 用户加密保存/g, '由服务器加密保存', 2],
-  [/请检查 Windows 用户权限/g, '请检查服务器密钥和数据卷', 2],
-  [/const summary=connected \? \(result\.name.*$/gm, "const summary='Linux 服务器暂不支持夸克桌面浏览器登录。'"],
-  [/本机网关/g, '服务器网关', 4],
-  [/这里的 Key 只保存在本机。/g, '上游密钥加密保存在服务器数据卷。'],
-  [/accountState=data\.groups$/gm, "accountState=data.groups.filter(g=>!['krowork','bohrium'].includes(g.id))"],
-  [/本机地址/g, '服务器地址', 2],
-  [/本机密钥/g, '网关密钥', 3],
-  [/本机访问权限/g, '服务器访问权限'],
-  [/QuWork 登录后再点窗口顶部的「完成授权」。KroWork 和 MiniMax Code 在「更多账号」中。/g, 'QuWork 使用模型令牌接入。设备码登录请查看「更多账号」。'],
-  [/可为 QuWork 签到，或为 WorkBuddy 国内版、KroWork 国内版领取每日积分/g, '可为支持领取的 WorkBuddy 国内版账号领取每日积分'],
-  [/仅模型令牌 · 网页登录后可查积分/g, '仅模型令牌 · 无积分信息'],
-  [/轮换与自动签到/g, '轮换设置'],
-  [/自动签到每天按北京时间检查一次。/g, ''],
-  [/\+' · 自动签到'\+\(state\.autoCheckin\?'已开启':'已关闭'\)/g, ''],
-  [/使用模型令牌连接，或在桌面版中网页登录。/g, '请使用自己的 QuWork 模型令牌连接。'],
-  [/清除本机凭据/g, '清除服务器凭据'],
-  [/的本机登录凭据/g, '在服务器上的登录凭据']
+  [/link\.href=result\.dashboardUrl/g, "link.href='#sources'"],
+  [/地址只监听 <code>127\.0\.0\.1<\/code>，不会暴露到局域网。/g, '请使用客户端能访问的 API 地址。'],
+  [/Base URL 只监听本机地址 <code>127\.0\.0\.1<\/code>。/g, '客户端使用 API 端口，管理后台使用独立端口。'],
+  [/内嵌 CC Switch 与主界面同步。选择「跟随系统」后，两者会随 Windows 配色切换。/g, '选择「跟随系统」后，界面会随系统配色切换。'],
+  [/由当前 Windows 用户加密保存/g, '由当前 Linux 实例加密保存', 2],
+  [/请检查 Windows 用户权限/g, '请检查密钥和数据目录', 2],
+  [/这里的 Key 只保存在本机。/g, '上游密钥在当前实例中加密保存。'],
+  [/Windows/g, 'Linux', 6],
+  [/双击托盘图标可恢复窗口。需要/g, '点击托盘图标或应用菜单中的 PrivateServe 恢复窗口。需要'],
+  [/请按 Win \+ I，依次进入“应用 → 启动”。/g, '请检查桌面环境的自动启动设置。'],
+  [/const displayFonts=.*$/gm, "const displayFonts={system:'system-ui,sans-serif',sans:'\"Noto Sans CJK SC\",sans-serif',serif:'\"Noto Serif CJK SC\",serif',mono:'monospace'}"],
+  [/<option value="yahei">[\s\S]*?宋体<\/option>/g, '<option value="sans">思源黑体</option><option value="serif">思源宋体</option><option value="mono">等宽字体</option>'],
+  [/退出 PrivateServe 和 CC Switch/g, '退出 PrivateServe'],
+  [/网关和 CC Switch 继续运行。双击托盘图标可恢复窗口。/g, '网关继续运行。点击托盘图标或应用菜单中的 PrivateServe 恢复窗口。'],
+  [/使用模型令牌接入<span>仅调用模型/g, '手动接入<span>模型与积分'],
+  [/<input id="quwork-token".*?>/g, '$&<label for="quwork-access">积分授权（可选）</label><input id="quwork-access" type="password" autocomplete="off" maxlength="8192" placeholder="同一账号的访问令牌，用于查积分和签到">'],
+  [/使用模型令牌连接，或在桌面版中网页登录。/g, '填写自己的模型令牌。如有同一账号的访问令牌，可同时启用积分查询与签到。'],
+  [/仅模型令牌 · 网页登录后可查积分/g, '仅模型令牌 · 需积分授权'],
+  [/llmToken:\$\('quwork-token'\)\.value\.trim\(\)/g, "$&,accessToken:$('quwork-access').value.trim()"],
+  [/\$\('quwork-token'\)\.value=''/g, "$&; $('quwork-access').value=''"],
+  [/\$\('quwork-auto'\)\.checked = state\.autoCheckin/g, "$&\n        $('quwork-auto').disabled = !eligible.length && !state.autoCheckin"],
+  [/客户端使用此地址连接本机网关。/g, '客户端使用此地址连接网关。'],
+  [/\$\('cc-version'\)\.textContent = 'v'\+version/g, "$('cc-version').textContent = window.desktop ? 'v'+version : '本机客户端导入'"],
+  [/const key = await window\.desktop\.ccOpen\(selection\)/g, "$&\n        if (!key) { result.textContent = '已取消，没有生成密钥。'; return }"],
+  [/const ccAvailable = typeof window\.desktop\?\.ccOpen === 'function'/g, 'const ccAvailable = true'],
+  [/window\.desktop\.ccInfo/g, 'linuxTools.ccInfo'],
+  [/window\.desktop\.ccOpen/g, 'linuxTools.ccOpen'],
+  [/let ccView = .*$/gm, "let ccView = 'quick'"],
+  [/showCC\('manager'\)/g, "showCC('quick')", 2],
+  [/每次导入都会生成独立的本机密钥，.*?。<\/p>/g,'每次导入会创建一把专用 API 密钥。在 CC Switch 中核对模型与地址后再启用。</p>'],
+  [/在上方“管理器”中管理供应商.*?。<\/p>/g,'在运行客户端的电脑上打开 CC Switch，切换供应商、管理 MCP、Skills 和提示词。</p>'],
+  [/if\(window.desktop\)\{\s*window.desktop.version\(\)[\s\S]*?\n    loadAccounts\(\)/g, "linuxTools.init()\n    loadAccounts()"],
+  [/检查并安装新的桌面版本。/g, '仅检查当前 Linux 版本对应的安装包。'],
+  [/https:\/\/github.com\/luocuiyu\/PrivateServe\/releases\/latest/g, 'https://github.com/luocuiyu/PrivateServe/releases'],
+  [/GitHub 完整安装包/g, 'GitHub 发行记录'],
+  [/本机地址/g, '网关地址', 2],
+  [/本机密钥/g, '网关密钥', 2],
+  [/if\(action==='begin'&&group.appLogin\)return beginLogin/g, "if(action==='begin'&&group.appLogin&&window.linuxEdition==='Docker')return beginLogin(group,true)\n      if(action==='begin'&&group.appLogin&&!window.desktop&&!await ask('连接 KroWork','远程登录需要将本机 17321 端口通过 SSH 转发至服务器的 127.0.0.1:17321。授权期间请保持隧道连接。','已连接，继续'))return\n      $&"]
 ])
 adapt('workspace.js', [
-  [/请先用网页登录 QuWork，模型令牌不支持签到。/g, '服务器版使用模型令牌接入 QuWork，不支持签到。'],
-  [/^      \{ id: 'kbot', unit: .*$/gm, ''],
-  [/filter\(row => !\['workbuddy','kbot'/g, "filter(row => !row.querySelector('#opencode-detail') && !['workbuddy','kbot'"]
+  [/^      \{ id: 'kbot', unit: .*$/gm, '']
 ])

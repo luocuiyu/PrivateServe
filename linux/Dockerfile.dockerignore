@@ -1,6 +1,17 @@
 **
 !linux/prepare.mjs
 !linux/serve.mjs
+!linux/releases.mjs
+!linux/linux.js
+!linux/desktop/*.cjs
+!linux/desktop/*.desktop
+!linux/desktop/*.sh
+!cc-switch.cjs
+!CC-Switch-LICENSE.txt
+!quwork-login.cjs
+!quwork-authorization.cjs
+!quwork-authorization.html
+!tray.png
 !linux/storage.mjs
 !linux/check.mjs
 !linux/login.html

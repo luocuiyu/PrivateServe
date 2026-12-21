@@ -50,6 +50,13 @@ const result = await fetch(admin + '/login', {
 })
 assert.equal(result.status, 303)
 const headers = { cookie: result.headers.get('set-cookie').split(';')[0], origin: admin }
+const { groups } = await (await fetch(admin + '/admin/platforms/accounts', { headers })).json()
+for (const source of ['bohrium-cn', 'krowork-cn', 'krowork-global']) {
+  assert.ok(groups.find(g => g.source === source)?.method, source + ' missing')
+}
+assert.match(await (await fetch(admin + '/server-config.js', { headers })).text(), /"linuxEdition":"Server"/)
+assert.equal((await fetch(admin + '/oauth/krowork/result')).status, 200)
+assert.equal((await fetch(admin + '/oauth/krowork/cn/callback?state=invalid')).status, 400)
 const keys = await (await fetch(admin + '/admin/keys', { headers })).json()
 if (process.env.API_PORT === '8780') {
   assert.equal(keys.keys.length, 0)
