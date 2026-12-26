@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 
 const repo = 'luocuiyu/PrivateServe'
-export const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
-export const preview = 2
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+export const version = pkg.version
+export const preview = pkg.linuxPreview ?? 2
 const host = 'https://github.com/' + repo + '/releases/'
 export function selectRelease (edition, rows) {
   if (!['Server', 'Desktop', 'Docker'].includes(edition)) throw Error('Invalid Linux edition')

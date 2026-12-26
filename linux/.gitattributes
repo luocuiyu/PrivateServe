@@ -1,2 +1,3 @@
 debian/* text eol=lf
 desktop/* text eol=lf
+panel/* text eol=lf

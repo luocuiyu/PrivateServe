@@ -16,7 +16,7 @@ COPY --from=package /out/ /
 
 FROM native AS gui-package
 COPY --from=psassets /electron/ /electron/
-COPY --from=psassets /cc.deb /tmp/cc.deb
+COPY --from=psassets /cc-panel /tmp/cc-panel
 COPY --from=psassets /magpie/ node_modules/magpie-krowork/
 RUN sh /desktop/build.sh
 

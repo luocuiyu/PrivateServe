@@ -7,6 +7,8 @@ if (process.isMainFrame) {
     closeAction: invoke('close'),
     autoStart: invoke('startup'),
     openManager: invoke('manager'),
+    ccLayout: invoke('layout'),
+    onCCStatus: callback => { ipcRenderer.on('ps:panel-status', (_, status) => callback(status)) },
     ccTheme: invoke('theme'),
     download: invoke('download')
   })

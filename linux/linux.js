@@ -39,7 +39,9 @@ async function showKeys () {
 async function connect ({ client, model, responses }) {
   const params = provider(client, model, responses)
   if (!await ask('导入到 ' + clients[client] + '？',
-    '模型 ' + model + '，地址 ' + params.endpoint + '。系统会通过 CC Switch 链接传递专用密钥，本机其他进程可能看到链接。仅在可信电脑上继续，取消导入后请撤销密钥。', '生成并导入')) {
+    '模型 ' + model + '，地址 ' + params.endpoint + (native
+      ? '。专用密钥将直接传给内嵌管理器。若取消导入，请在快速接入页撤销密钥。'
+      : '。系统会通过 CC Switch 链接传递专用密钥，本机其他进程可能看到链接。仅在可信电脑上继续，取消导入后请撤销密钥。'), '生成并导入')) {
     return null
   }
   const name = ('CC Switch · ' + clients[client] + ' · ' + model).slice(0, 60)
@@ -178,10 +180,9 @@ function init () {
   byId('version').textContent = label + ' · ' + window.linuxVersion
   byId('app-version').textContent = window.linuxVersion
   byId('cc-manager').hidden = !native
-  byId('cc-manager').removeAttribute('aria-pressed')
-  byId('cc-manager').textContent = '打开管理器 ↗'
-  byId('cc-manager').onclick = () => window.desktop.openManager().catch(() => notice('CC Switch 启动失败，请检查桌面环境和 WebKit 依赖。', true))
-  if (!native) {
+  if (native) {
+    byId('cc-tools-info').textContent = '在上方「管理器」中切换供应商，管理 MCP、Skills 和提示词。导入后请在管理器内确认。'
+  } else {
     byId('guide-cc').querySelector('strong').textContent = '客户端导入'
     byId('cc-import').textContent = '生成专用密钥并导入本机 CC Switch'
     const tip = document.createElement('p')

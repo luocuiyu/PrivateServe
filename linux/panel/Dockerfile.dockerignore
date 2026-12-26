@@ -1,0 +1,6 @@
+**
+!embedded/prepare.cjs
+!embedded/panel.rs
+!embedded/use-host-theme.ts
+!linux/panel/prepare.cjs
+!linux/panel/panel.rs

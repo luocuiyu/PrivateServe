@@ -1,11 +1,14 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, shell, dialog, nativeTheme } = require('electron')
-const { fork, spawn } = require('node:child_process')
+const { app, BrowserWindow, Menu, Tray, ipcMain, shell, dialog } = require('electron')
+const { Panel } = require('./panel.cjs')
+const { fork } = require('node:child_process')
 const { randomUUID, createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pipeline } = require('node:stream/promises')
 const { pathToFileURL } = require('node:url')
 
+// The two native windows need the same X display, including on XWayland.
+if (process.env.DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'x11')
 app.setName('PrivateServe')
 app.setDesktopName('privateserve-desktop.desktop')
 const root = path.dirname(process.resourcesPath)
@@ -16,7 +19,7 @@ const closeFile = path.join(data, 'close-action')
 const icon = path.join(gateway, 'brand-icon.png')
 let win, child, tray, origin, quitting = false
 let close = 'tray'
-let dark = nativeTheme.shouldUseDarkColors
+let panel
 try { if (fs.readFileSync(closeFile, 'utf8') === 'exit') close = 'exit' } catch {}
 
 function register (key, action) {
@@ -49,39 +52,9 @@ register('startup', enabled => {
   const exists = fs.existsSync(startup)
   return { registered: exists, enabled: exists, blocked: false }
 })
-register('theme', mode => {
-  dark = mode === 'dark'
-  nativeTheme.themeSource = dark ? 'dark' : 'light'
-})
-function launchManager (link) {
-  return new Promise((resolve, reject) => {
-    const cc = spawn(path.join(root, 'cc-switch'), link ? [link] : [], {
-      detached: true, stdio: 'ignore', env: { ...process.env, GTK_THEME: dark ? 'Adwaita:dark' : 'Adwaita' }
-    })
-    // A link must go through the short-lived single-instance forwarder.
-    // Fail closed if it started a persistent process with the key in argv.
-    const timer = setTimeout(() => {
-      if (link) reject(Error('未收到导入确认'))
-      else resolve()
-    }, link ? 5000 : 1200)
-    cc.once('error', () => { clearTimeout(timer); reject(Error('CC Switch 启动失败')) })
-    cc.once('exit', code => {
-      clearTimeout(timer)
-      if (code === 0) resolve()
-      else reject(Error('CC Switch 已退出'))
-    })
-    cc.unref()
-  })
-}
-register('manager', async link => {
-  if (link !== undefined) {
-    if (typeof link !== 'string' || link.length > 16384 || !link.startsWith('ccswitch://v1/import?')) throw Error('无效的导入请求')
-    const params = new URL(link).searchParams
-    if (params.get('resource') !== 'provider' || !/^lmg_[\w-]{43}$/.test(params.get('apiKey'))) throw Error('无效的导入请求')
-  }
-  await launchManager()
-  if (link) await launchManager(link)
-})
+register('theme', mode => panel.setTheme(mode))
+register('layout', rect => panel.layout(rect))
+register('manager', link => panel.importProvider(link))
 register('quwork', () => require('./quwork-login.cjs').login(win, child))
 register('kro', input => new Promise(resolve => {
   const id = randomUUID()
@@ -140,7 +113,6 @@ async function start () {
       clearTimeout(timer)
       if (!win) reject(Error('网关无法启动，请检查本机 18780 和 18781 端口是否已被占用。'))
       else if (!quitting) {
-        win.destroy()
         dialog.showErrorBox('PrivateServe', '网关意外退出，请重新启动。')
         app.quit()
       }
@@ -159,6 +131,7 @@ async function start () {
       contextIsolation: true, partition: 'privateserve-console'
     }
   })
+  panel = new Panel(win, root)
   const contents = win.webContents
   contents.session.setPermissionRequestHandler((_wc, _permission, respond) => respond(false))
   await contents.session.cookies.set({
@@ -177,10 +150,11 @@ async function start () {
   ]))
   tray.on('click', show)
   win.on('close', event => {
-    if (quitting) return
+    if (quitting && !panel?.child) return
     event.preventDefault()
+    if (quitting) return
     if (close === 'tray') win.hide()
-    else app.quit()
+    else setImmediate(() => app.quit())
   })
   await win.loadURL(origin + '/')
   if (!process.argv.includes('--start-in-tray')) show()
@@ -189,7 +163,20 @@ async function start () {
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', show)
-  app.on('before-quit', () => { quitting = true; child?.kill(); tray?.destroy() })
+  app.on('before-quit', event => {
+    if (panel?.child) {
+      event.preventDefault()
+      if (!quitting) {
+        quitting = true
+        if (!win.isDestroyed()) win.hide()
+        panel.stop().then(() => app.quit())
+      }
+      return
+    }
+    quitting = true
+    child?.kill()
+    tray?.destroy()
+  })
   app.whenReady().then(start).catch(e => {
     dialog.showErrorBox('PrivateServe 启动失败', e.message)
     app.quit()

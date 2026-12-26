@@ -62,9 +62,9 @@ adapt('index.html', [
   [/const base = location.origin/g, 'const base = window.serverAPI'],
   [/<\/head>/g, `<script src="/server-config.js"></script><script src="/linux.js"></script>
   <style>#kbot-connect,#kbot-refresh,#kbot-download,[data-source-view="kbot"],[data-source-tab="kbot"],
-    .update-channel,#cc-configure,.update-links a[href*="gitee"] {display:none!important}
+    .update-channel,.update-links a[href*="gitee"] {display:none!important}
     .cc-tabs:has([hidden]) {display:none}
-    #cc-manager {color:var(--accent-ink)}
+    html.native:has(body.panel-mode) {scrollbar-gutter:auto}
     #linux-keys {margin-top:18px;overflow-wrap:anywhere}
     #linux-keys article, #router-keys article {display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);padding:12px 0}
     #router-dialog form {display:grid;gap:12px}
@@ -81,14 +81,14 @@ adapt('index.html', [
     #linux-keys button {white-space:nowrap}
     #linux-download {overflow-wrap:anywhere}
     .cc-preview code {overflow-wrap:anywhere}
-    html:not(.native) details:has(a[href="#settings"]) {display:none}
+    html:not(.native) .panel-theme,html:not(.native) details:has(a[href="#settings"]) {display:none}
     </style>
 </head>`],
   [/const data=await r\.json\(\);if\(!r.ok\)/g, "if(r.status===401 && r.headers.get('X-Session-Expired')) location.replace('/login');$&"],
   [/link\.href=result\.dashboardUrl/g, "link.href='#sources'"],
   [/地址只监听 <code>127\.0\.0\.1<\/code>，不会暴露到局域网。/g, '请使用客户端能访问的 API 地址。'],
   [/Base URL 只监听本机地址 <code>127\.0\.0\.1<\/code>。/g, '客户端使用 API 端口，管理后台使用独立端口。'],
-  [/内嵌 CC Switch 与主界面同步。选择「跟随系统」后，两者会随 Windows 配色切换。/g, '选择「跟随系统」后，界面会随系统配色切换。'],
+  [/内嵌 CC Switch 与主界面同步。选择「跟随系统」后，两者会随 Windows 配色切换。/g, '<span class="panel-theme">内嵌 CC Switch 与主界面同步。</span>选择「跟随系统」后，界面会随系统配色切换。'],
   [/由当前 Windows 用户加密保存/g, '由当前 Linux 实例加密保存', 2],
   [/请检查 Windows 用户权限/g, '请检查密钥和数据目录', 2],
   [/这里的 Key 只保存在本机。/g, '上游密钥在当前实例中加密保存。'],
@@ -97,8 +97,7 @@ adapt('index.html', [
   [/请按 Win \+ I，依次进入“应用 → 启动”。/g, '请检查桌面环境的自动启动设置。'],
   [/const displayFonts=.*$/gm, "const displayFonts={system:'system-ui,sans-serif',sans:'\"Noto Sans CJK SC\",sans-serif',serif:'\"Noto Serif CJK SC\",serif',mono:'monospace'}"],
   [/<option value="yahei">[\s\S]*?宋体<\/option>/g, '<option value="sans">思源黑体</option><option value="serif">思源宋体</option><option value="mono">等宽字体</option>'],
-  [/退出 PrivateServe 和 CC Switch/g, '退出 PrivateServe'],
-  [/网关和 CC Switch 继续运行。双击托盘图标可恢复窗口。/g, '网关继续运行。点击托盘图标或应用菜单中的 PrivateServe 恢复窗口。'],
+  [/网关和 CC Switch 继续运行。双击托盘图标可恢复窗口。/g, '网关和 CC Switch 继续运行。点击托盘图标或应用菜单中的 PrivateServe 恢复窗口。'],
   [/使用模型令牌接入<span>仅调用模型/g, '手动接入<span>模型与积分'],
   [/<input id="quwork-token".*?>/g, '$&<label for="quwork-access">积分授权（可选）</label><input id="quwork-access" type="password" autocomplete="off" maxlength="8192" placeholder="同一账号的访问令牌，用于查积分和签到">'],
   [/使用模型令牌连接，或在桌面版中网页登录。/g, '填写自己的模型令牌。如有同一账号的访问令牌，可同时启用积分查询与签到。'],
@@ -112,10 +111,10 @@ adapt('index.html', [
   [/const ccAvailable = typeof window\.desktop\?\.ccOpen === 'function'/g, 'const ccAvailable = true'],
   [/window\.desktop\.ccInfo/g, 'linuxTools.ccInfo'],
   [/window\.desktop\.ccOpen/g, 'linuxTools.ccOpen'],
-  [/let ccView = .*$/gm, "let ccView = 'quick'"],
-  [/showCC\('manager'\)/g, "showCC('quick')", 2],
+  [/let ccView = .*$/gm, "let ccView = window.desktop?.ccLayout ? 'manager' : 'quick'"],
+  [/showCC\('manager'\)/g, "showCC(window.desktop?.ccLayout ? 'manager' : 'quick')", 2],
   [/每次导入都会生成独立的本机密钥，.*?。<\/p>/g,'每次导入会创建一把专用 API 密钥。在 CC Switch 中核对模型与地址后再启用。</p>'],
-  [/在上方“管理器”中管理供应商.*?。<\/p>/g,'在运行客户端的电脑上打开 CC Switch，切换供应商、管理 MCP、Skills 和提示词。</p>'],
+  [/在上方“管理器”中管理供应商.*?。<\/p>/g,'<span id="cc-tools-info">在运行客户端的电脑上打开 CC Switch，切换供应商、管理 MCP、Skills 和提示词。</span></p>'],
   [/if\(window.desktop\)\{\s*window.desktop.version\(\)[\s\S]*?\n    loadAccounts\(\)/g, "linuxTools.init()\n    loadAccounts()"],
   [/检查并安装新的桌面版本。/g, '仅检查当前 Linux 版本对应的安装包。'],
   [/https:\/\/github.com\/luocuiyu\/PrivateServe\/releases\/latest/g, 'https://github.com/luocuiyu/PrivateServe/releases'],

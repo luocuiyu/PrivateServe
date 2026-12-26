@@ -1,4 +1,6 @@
-# PrivateServe Linux · 0.19.5 预览 2
+# PrivateServe Linux · 0.19.5
+
+下表提供已发布的预览 2。当前源码构建的桌面预览 3 已将 CC Switch 嵌入主窗口，服务器版仍为预览 2。
 
 桌面版和服务器版可单独安装，也可以装在同一台机器上。可直接下载下表中的安装包，或[从源码构建](#build-deb)。目标系统为 Debian 12 amd64。先用 `uname -m` 确认输出为 `x86_64`。Windows 安装包和数据不受影响。
 
@@ -14,6 +16,14 @@
 <a id="desktop"></a>
 
 ## 桌面版
+
+**桌面预览 3**　首次升级前，先退出单独运行的 CC Switch 和旧版 PrivateServe，再执行 `sudo apt install ./PrivateServe-Desktop-0.19.5-preview3-amd64.deb`。系统继续使用原来的用户配置。内嵌模式使用 X11，Wayland 桌面需要启用 XWayland。
+
+1. 打开左侧「CC Switch」，默认进入「管理器」，可直接操作供应商、MCP、Skills 和提示词。切换页面时管理器保留当前状态，配色跟随 PrivateServe。
+2. 在「快速接入」选择客户端与模型，生成专用密钥后，返回内嵌管理器确认导入。取消后可在「快速接入」撤销对应密钥。
+3. 如出现「重新加载」，先确认独立版 CC Switch 已退出。没有 X11 或 XWayland 时，可在「API 密钥」生成密钥，手动配置客户端。
+
+**已发布的预览 2**　此版本使用独立管理器窗口，安装方式如下。
 
 在安装包所在目录执行以下命令。请通过当前桌面用户启动应用，勿用 sudo 启动图形程序。
 
@@ -204,16 +214,18 @@ python3 linux/package.py both
 # 只构建一个包时，将 both 换为 desktop 或 server。单独构建 server 时可跳过 npm。
 ```
 
-输出目录为 `linux/dist/`。打包阶段只处理构建环境中的源码副本。安装包自带的 Node.js 运行时随服务器版安装包更新。
+输出目录为 `linux/dist/`。桌面包首次构建时通过 `linux/panel/Dockerfile` 拉取锁定的 CC Switch 4.0.56 源码，使用 Rust、GTK 和 WebKitGTK 编译面板。可用 `docker build --platform linux/amd64 -f linux/panel/Dockerfile --output type=local,dest=linux/dist/panel .` 单独构建，再用 `python3 linux/package.py desktop --panel linux/dist/panel/cc-panel` 复用本机编译的面板。面板测试命令为 `node --test linux/panel/test.cjs`。
+
+打包阶段只处理构建环境中的源码副本。安装包自带的 Node.js 运行时随服务器版安装包更新。
 
 ## 预览版范围与自检
 
 - 两版提供来源与账号、模型广场、模型池、积分中心、用量统计、服务健康、API 密钥、CC Switch 快速接入及界面设置。WorkBuddy 保留国内和国际登录，MiniMax Code 和 CodeArts 保留设备授权。真实可用性受上游和网络影响。
-- **CC Switch**　桌面版使用随包提供的独立窗口。服务器后台通过 `ccswitch://` 请求浏览器所在电脑的 CC Switch 导入，需在该电脑安装并注册协议，保持 API 隧道可用。专用密钥通过系统链接传递，其他本地进程可能看到链接。只在可信电脑上操作，取消或未打开时请在 CC Switch 页撤销该密钥。
+- **CC Switch**　桌面预览 3 使用内嵌管理器，密钥通过父子进程间的专用通道传递。服务器后台通过 `ccswitch://` 请求浏览器所在电脑的 CC Switch 导入，需在该电脑安装并注册协议，保持 API 隧道可用。专用密钥通过系统链接传递，其他本地进程可能看到链接。只在可信电脑上操作，取消或未打开时请在 CC Switch 页撤销该密钥。
 - **QuWork**　桌面版支持独立网页登录。Web 版填写自己的模型令牌，有同一账号的有效访问令牌时可选填积分授权，启用查询和签到。仅有模型令牌时不能查积分。
 - **KroWork**　原生包支持国内、国际浏览器登录。远程管理原生服务器时，在浏览器所在电脑另开终端运行 `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:17321:127.0.0.1:17321 user@host`，授权完成后可关闭。端口需空闲。短信与邮箱登录仅桌面版国内账号提供。Docker 版需使用获准的应用配置及与登录页一致的回调地址。
 - **平台差异**　夸克 KBot 依赖 Windows 夸克客户端，Linux 暂无原生登录。可在「扩展上游」选「另一台 PrivateServe」，将示例地址改为自行搭建的、仅开放模型 API 的受保护地址，填写该网关生成的密钥。不要将 Windows 管理接口暴露到公网。OpenCode 需额外安装到运行环境可用的 PATH。Docker 镜像不内置玻尔 CLI。
-- **软件更新**　检查 GitHub 对应的 Linux 发行文件。桌面版下载后校验 SHA-256，使用系统安装器升级。Web 版下载到浏览器所在电脑，核对校验值后再按所用方式部署。暂不提供 Windows 版的 Gitee 分片更新和内嵌管理器。
+- **软件更新**　检查 GitHub 对应的 Linux 发行文件。桌面版下载后校验 SHA-256，使用系统安装器升级。Web 版下载到浏览器所在电脑，核对校验值后再按所用方式部署。暂不提供 Windows 版的 Gitee 分片更新。
 - 构建只修改镜像里的副本。若源码变更导致检查失败，请检查 `prepare.mjs` 报告的匹配项。
 - 在加载或构建镜像后，可运行以下断网自检。它使用临时卷和模拟上游，不读取生产账号。
 
