@@ -1,38 +1,44 @@
 # PrivateServe Linux · 0.19.5
 
-下表提供已发布的预览 2。当前源码构建的桌面预览 3 已将 CC Switch 嵌入主窗口，服务器版仍为预览 2。
+[桌面预览 3](https://github.com/luocuiyu/PrivateServe/releases/tag/linux-v0.19.5-preview.3) 已将 CC Switch 嵌入主窗口。[服务器预览 2](https://github.com/luocuiyu/PrivateServe/releases/tag/linux-v0.19.5-preview.2) 继续使用浏览器管理。
 
 桌面版和服务器版可单独安装，也可以装在同一台机器上。可直接下载下表中的安装包，或[从源码构建](#build-deb)。目标系统为 Debian 12 amd64。先用 `uname -m` 确认输出为 `x86_64`。Windows 安装包和数据不受影响。
 
 | 场景 | 安装包 | 入口 | 模型 API |
 | --- | --- | --- | --- |
-| 有图形环境的 Linux 电脑 | [桌面版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Desktop-0.19.5-preview2-amd64.deb) | 应用菜单中的 PrivateServe | `http://127.0.0.1:18780/v1` |
-| 使用 systemd 的服务器 | [服务器版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Server-0.19.5-preview2-amd64.deb) | [Web 管理后台](http://127.0.0.1:8781/) | `http://127.0.0.1:8780/v1` |
+| 有图形环境的 Linux 电脑 | [桌面版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.3/PrivateServe-Desktop-0.19.5-preview3-amd64.deb) · [校验文件](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.3/SHA256SUMS) | 应用菜单中的 PrivateServe | `http://127.0.0.1:18780/v1` |
+| 使用 systemd 的服务器 | [服务器版 .deb](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/PrivateServe-Server-0.19.5-preview2-amd64.deb) · [校验文件](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/SHA256SUMS) | [Web 管理后台](http://127.0.0.1:8781/) | `http://127.0.0.1:8780/v1` |
 
 两包均带 Node.js 和玻尔 CLI。桌面版另带 Electron 及 CC Switch。两个实例的账号、模型池、用量和密钥独立保存。模型调用需能访问相关上游。
 
-**安装前校验**　将 [SHA256SUMS](https://github.com/luocuiyu/PrivateServe/releases/download/linux-v0.19.5-preview.2/SHA256SUMS) 与所选 .deb 放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS`。确认所选文件显示 OK 后，再按[桌面版](#desktop)或[服务器版](#debian)步骤安装。
+**安装前校验**　下载上表同一行的 .deb 和校验文件 `SHA256SUMS`，放在同一目录，运行 `sha256sum --ignore-missing -c SHA256SUMS`。确认所选文件显示 OK 后，再按[桌面版](#desktop)或[服务器版](#debian)步骤安装。两个版本的校验文件同名，同时下载时请分目录保存。
 
 <a id="desktop"></a>
 
 ## 桌面版
 
-**桌面预览 3**　首次升级前，先退出单独运行的 CC Switch 和旧版 PrivateServe，再执行 `sudo apt install ./PrivateServe-Desktop-0.19.5-preview3-amd64.deb`。系统继续使用原来的用户配置。内嵌模式使用 X11，Wayland 桌面需要启用 XWayland。
+桌面预览 3 自带 CC Switch，无需另行安装。内嵌模式使用 X11，Wayland 桌面需要启用 XWayland。升级前先从托盘退出旧版 PrivateServe 和单独运行的 CC Switch。可直接覆盖安装，原有用户配置会保留。
+
+在安装包所在目录执行以下命令。使用当前桌面用户启动图形程序，勿用 sudo 启动。
+
+```sh
+sudo apt install ./PrivateServe-Desktop-0.19.5-preview3-amd64.deb
+privateserve-desktop
+```
+
+安装后也可从应用菜单启动。首次使用时，先在「来源与账号」登录或添加上游，再到「模型广场」测试模型。
+
+### 使用内嵌 CC Switch
 
 1. 打开左侧「CC Switch」，默认进入「管理器」，可直接操作供应商、MCP、Skills 和提示词。切换页面时管理器保留当前状态，配色跟随 PrivateServe。
 2. 在「快速接入」选择客户端与模型，生成专用密钥后，返回内嵌管理器确认导入。取消后可在「快速接入」撤销对应密钥。
 3. 如出现「重新加载」，先确认独立版 CC Switch 已退出。没有 X11 或 XWayland 时，可在「API 密钥」生成密钥，手动配置客户端。
 
-**已发布的预览 2**　此版本使用独立管理器窗口，安装方式如下。
+![Linux 桌面版内嵌 CC Switch 管理器，已将示例模型池 pool/demo 导入 Claude Code](../docs/cc-switch-linux.png)
 
-在安装包所在目录执行以下命令。请通过当前桌面用户启动应用，勿用 sudo 启动图形程序。
+### 桌面版连接与维护
 
-```sh
-sudo apt install ./PrivateServe-Desktop-0.19.5-preview2-amd64.deb
-privateserve-desktop
-```
-
-- 安装后也可从应用菜单启动。初次进入「来源与账号」登录或添加上游。在「模型广场」测试模型，进入「CC Switch」选择客户端与模型，确认导入。也可在「API 密钥」生成密钥，手动填写上表的 OpenAI 兼容地址。Anthropic 地址去掉末尾的 `/v1`。
+- 手动接入时，在「API 密钥」生成密钥，填写上表的 OpenAI 兼容地址。Anthropic 地址去掉末尾的 `/v1`。
 - 本地网关使用 18780，窗口使用 18781。程序通过独立会话自动登录。默认关闭窗口后保留托盘，登录系统时自启默认关闭。可在「界面设置」修改。没有托盘图标时从应用菜单再次启动即可显示窗口。
 - 退出后备份 `${XDG_CONFIG_HOME:-$HOME/.config}/PrivateServe/gateway/`，保留其中的 data 和 secrets。升级前先退出程序。卸载用 `sudo apt remove privateserve-desktop`，用户配置和 CC Switch 已写入的客户端配置会保留。
 
